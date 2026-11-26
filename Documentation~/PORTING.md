@@ -5,7 +5,7 @@ The port is **line for line**: same names, same order, same expressions as the J
 The GDScript port in pixelfx-godot already solved most of the JS-to-typed-language problems; read its
 `godot/docs/PORTING.md` too, and when in doubt port the *structure* from the `.gd` file and the *truth* from the `.js`.
 
-Status of the core: see the table at the end. Effects are M2 (see hgame `tools/pixelfx/MIGRATION.md`).
+Status of the core: see the table at the end. Stage: M3, the C# baker is hgame's default (see hgame `tools/pixelfx/MIGRATION.md`).
 
 ## Checking
 
@@ -171,6 +171,12 @@ pow-heavy effect may differ by a pixel there; check parity on Linux. When a fram
 random count, suspect `pow` first: `node24.sh` gives the reference, and replaying the JS with glibc math (as
 `glibc-pow.mjs` does for pow) shows whether the JS breaks at the same frame.
 
+Category helpers (`src/fx/<cat>/_lib.js`) go to `Runtime/Fx/<Cat>/<Cat>Lib.cs`, a static class used with
+`using static PixelFx.Effects.<Cat>Lib;`. Port a helper with the first effect that uses it and list it in the file's
+header ("Ported so far: ..."), so nothing untested goes in. JS objects that helpers pass around become small classes
+(`Swing`, `Spike`, `ImpactsLib.Crack`); particles for `FireLib.looped` derive from `Looped`; extra fields an effect
+hangs on a `Bit` go in `flag`, `aux` and `data`.
+
 ## Baking
 
 `Runtime/Bake/Baker.cs` is hgame's `tools/pixelfx/bake.mjs` in C#: the same entry fields, the same frames
@@ -178,6 +184,34 @@ random count, suspect `pow` first: `node24.sh` gives the reference, and replayin
 included). `BakeTests` bakes three entries and compares the json text and the SHA-1 of each sheet's RGBA bytes with
 `Tests/Fixtures/bake/bake.json`, made by bake.mjs. `Editor/BakeWriter.cs` writes the PNGs and json (`BakeWriter.write`)
 and runs a whole `bake_list.json` (`BakeList.run`), skipping effects not ported yet.
+
+## Check and preview (C# twins of check.mjs and render.mjs)
+
+- `Runtime/Bake/Check.cs`: `Check.run(id, make, source)` applies `tools/check.mjs`'s rules (its `port-of:` line names the
+  commit): meta fields, reserved option names, unseeded randomness (`new System.Random`, `UnityEngine.Random`, the clock, in the
+  source), drawing past the canvas, a one-shot that doesn't end empty, a loop seam, a short palette, determinism,
+  act errors (pose keys, hits inside the act, hand jumps, loop seams), slow frames (median > 4 ms, a note).
+  Errors fail; notes warn. `CheckTests` runs it over every registered effect.
+- `Runtime/Bake/Preview.cs`: `Preview.contactSheet` lays out frames rendered with `RenderOpts.shown` (backdrop, stock actor
+  between back and front) like `render.mjs`'s contact.png; `RgbaImage` is a tiny RGBA canvas with the mini font.
+- `Editor/FxTools.cs`: `check(ids)` + `summary(reports)`, `writeContactSheet(id, path, opts, all, zoom)` (`all`: every
+  frame), `writeEntrySheet(bakeEntry, path)` (a bake_list entry as it will be baked, mirrored when it faces left), and
+  `sourceOf(type)` (finds an effect's `.cs` for the unseeded check). Menus belong to the host project; hgame's are in
+  `Assets/Editor/PixelFx/PixelFxBakeMenu.cs`.
+
+There is no C# `act.mjs` yet: look at an act through `writeContactSheet(..., all: true)`.
+
+## Writing a new effect in C# (M3 on)
+
+Same contract as pixelfx's `docs/AUTHORING.md`, same file shape as a port, minus the JS:
+
+1. `Runtime/Fx/<Category>/<Name>.cs`, `ID = "<cat>/<name>"`, no `port-of:` line (write `// new in C#, not in pixelfx`).
+   Use `Rng`/`hash` from the seed, never another random source. Directional effects face right; ground effects stand on y = 0.
+2. A line in `Registry.cs`.
+3. Render, look, change: contact sheets via `FxTools.writeContactSheet` (hgame: menu Tools/PixelFx/预览烘焙清单). At least
+   three rounds.
+4. `CheckTests` (or hgame's menu Tools/PixelFx/检查已移植特效) until it passes.
+5. No JS fixture exists, so there is no frame parity test; M4's frozen golden images will cover it.
 
 ## Per-frame code
 
@@ -204,4 +238,5 @@ are fine; hoist one into a field only when it captures nothing per call.
 | `chain.js` | `Runtime/Core/Chain.cs` | through effects that use it (M2) |
 | tools/lib/fxlib.mjs `renderFrames` | `Runtime/Bake/Render.cs` | through the bake tests |
 | hgame `tools/pixelfx/bake.mjs` | `Runtime/Bake/Baker.cs`, `Json.cs`, `Editor/BakeWriter.cs` | json text and sheet hashes of 3 entries |
-| effects | `Runtime/Fx/` (2 of 234: hit-spark, small-explosion) | every frame of every variant |
+| effects | `Runtime/Fx/` (7 of 234: hgame's bake_list: fireball, small-explosion, plasma-shot, plasma-explosion, ground-slam, hit-spark, heavy-cleave) | every frame of every variant; bake json and sheets |
+| category `_lib.js` | `Runtime/Fx/<Category>/<Category>Lib.cs` (fire, projectiles, explosions, impacts, melee): only what the ported effects use, listed in each file's header | through those effects |

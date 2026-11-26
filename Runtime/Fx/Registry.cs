@@ -10,8 +10,13 @@ namespace PixelFx
     {
         public static readonly Dictionary<string, Func<Effect>> all = new Dictionary<string, Func<Effect>>
         {
-            [HitSpark.ID] = () => new HitSpark(),
+            [Fireball.ID] = () => new Fireball(),
             [SmallExplosion.ID] = () => new SmallExplosion(),
+            [PlasmaShot.ID] = () => new PlasmaShot(),
+            [PlasmaExplosion.ID] = () => new PlasmaExplosion(),
+            [GroundSlam.ID] = () => new GroundSlam(),
+            [HitSpark.ID] = () => new HitSpark(),
+            [HeavyCleave.ID] = () => new HeavyCleave(),
         };
 
         public static bool has(string id) => all.ContainsKey(id);

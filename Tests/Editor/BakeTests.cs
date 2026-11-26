@@ -18,6 +18,12 @@ namespace PixelFx.Tests
             ["hit_spark"] = new BakeEntry { id = "impacts/hit-spark", name = "hit_spark" },
             ["small_explosion"] = new BakeEntry { id = "explosions/small-explosion", name = "small_explosion", end = 1.5 },
             ["hit_spark_left"] = new BakeEntry { id = "impacts/hit-spark", name = "hit_spark_left", facing = "left", fps = 24, seed = 9, options = new Opts { ["aim"] = -0.3 } },
+            // hgame's bake_list.json
+            ["fireball"] = new BakeEntry { id = "fire/fireball", name = "fireball" },
+            ["plasma_shot"] = new BakeEntry { id = "projectiles/plasma-shot", name = "plasma_shot" },
+            ["plasma_explosion"] = new BakeEntry { id = "explosions/plasma-explosion", name = "plasma_explosion" },
+            ["ground_slam"] = new BakeEntry { id = "impacts/ground-slam", name = "ground_slam", end = 1.6 },
+            ["heavy_cleave"] = new BakeEntry { id = "melee/heavy-cleave", name = "heavy_cleave", facing = "left" },
         };
 
         public static IEnumerable<string> Names() => Entries.Keys;

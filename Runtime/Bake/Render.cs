@@ -1,7 +1,7 @@
 // Frames of an effect, the way pixelfx's tools/lib/fxlib.mjs renderFrames() makes them for sprite sheets: the effect
 // alone (`bare`), placed at its origin, stepped by 1 / fps from t = 0, its light eased out at the canvas edge. Like the
 // JS, each frame is also drawn into a second frame (`shown`, back then front), so an effect that draws random numbers
-// in draw() takes the same stream; the backdrop, actor and composite of `shown` are left out (they draw nothing random).
+// in draw() takes the same stream. With RenderOpts.shown, `shown` gets the backdrop and the stand-in actor too, as in JS.
 // port-of: tools/lib/fxlib.mjs@5c6231641eb9baa04b0d9e354cebae3ae508d37c (renderFrames, edgeFade, isScreen)
 using System;
 using System.Collections.Generic;
@@ -15,6 +15,26 @@ namespace PixelFx
         /// <summary>The frame's color buffer (JS `raw`).</summary>
         public int[] raw;
         public int[] light;
+        /// <summary>With RenderOpts.shown: RGBA bytes over the backdrop, actor included (JS `color`).</summary>
+        public byte[] color;
+        /// <summary>With RenderOpts.shown: RGBA bytes of the effect alone on transparency (JS `clear`).</summary>
+        public byte[] clear;
+    }
+
+    public sealed class RenderOpts
+    {
+        /// <summary>null: the effect's own.</summary>
+        public double? fps;
+        /// <summary>null: the effect's default.</summary>
+        public double? seed;
+        /// <summary>Laid over the effect's defaults.</summary>
+        public Opts options;
+        /// <summary>Also make color and clear (previews).</summary>
+        public bool shown;
+        /// <summary>A BACKDROPS name, "none", or null for meta.bg.</summary>
+        public string bg;
+        /// <summary>Draw the stand-in actor when the effect asks for one (meta.actor).</summary>
+        public bool actor = true;
     }
 
     public sealed class Rendered
@@ -61,20 +81,32 @@ namespace PixelFx
         /// Every frame of an effect for a sprite sheet. fps: null for the effect's own; seed: null for its default;
         /// options laid over its defaults.
         /// </summary>
-        public static Rendered renderFrames(Func<Effect> make, double? fps_ = null, double? seed = null, Opts options = null)
+        public static Rendered renderFrames(Func<Effect> make, double? fps_ = null, double? seed = null, Opts options = null) =>
+            renderFrames(make, new RenderOpts { fps = fps_, seed = seed, options = options });
+
+        /// <summary>
+        /// Every frame of an effect, as fxlib.mjs renderFrames(): raw and light (the effect alone) always; with o.shown, also
+        /// color (RGBA over the backdrop o.bg, the stand-in actor drawn between the back and front layers) and clear (RGBA
+        /// of the effect alone on transparency), for previews.
+        /// </summary>
+        public static Rendered renderFrames(Func<Effect> make, RenderOpts o)
         {
             var mod = make();
             var meta = mod.meta;
             int W = (int)meta.size[0], H = (int)meta.size[1];
             double OX = meta.origin[0], OY = meta.origin[1];
-            var fps = fps_ ?? meta.fps;
+            var fps = o.fps ?? meta.fps;
             var n = (int)Math.Max(1, round(meta.duration * fps) + (meta.loop ? 0 : 1));
             Frame shown = createFrame(W, H), bare = createFrame(W, H);
-            var o = new Opts { ["x"] = OX, ["y"] = OY };
-            if (seed.HasValue) o["seed"] = seed.Value;
-            if (options != null)
-                foreach (var kv in options) o[kv.Key] = kv.Value;
-            var inst = createFx(mod, o);
+            var opts = new Opts { ["x"] = OX, ["y"] = OY };
+            if (o.seed.HasValue) opts["seed"] = o.seed.Value;
+            if (o.options != null)
+                foreach (var kv in o.options) opts[kv.Key] = kv.Value;
+            var inst = createFx(mod, opts);
+            var bgKind = o.bg ?? meta.bg;
+            var bg = o.shown && bgKind != "none" ? backdrop(bgKind, W, H, OY) : null;
+            var actor = o.shown && meta.actor != 0 && o.actor ? inst.options.get("actor") as Actor ?? stockActor() : null;
+            var flip = o.options != null && o.options.flag("flip");
             var fade = !isScreen(meta);
             var frames = new List<RenderedFrame>();
             for (var i = 0; i < n; i++)
@@ -84,13 +116,20 @@ namespace PixelFx
                 clearFrame(bare);
                 inst.draw(bare);
                 inst.draw(shown, "back");
+                if (actor != null) drawActor(painterFor(shown).place(OX, OY, flip), actor, actorAlphaOf(mod, meta.loop ? inst.t % meta.duration : Math.Min(inst.t, meta.duration), inst.options));
                 inst.draw(shown, "front");
                 if (fade)
                 {
                     edgeFade(bare);
                     edgeFade(shown);
                 }
-                frames.Add(new RenderedFrame { t = i / fps, raw = (int[])bare.color.Clone(), light = (int[])bare.light.Clone() });
+                var f = new RenderedFrame { t = i / fps, raw = (int[])bare.color.Clone(), light = (int[])bare.light.Clone() };
+                if (o.shown)
+                {
+                    f.color = bg != null ? composite(shown, null, bg) : composite(shown, null);
+                    f.clear = composite(bare, null);
+                }
+                frames.Add(f);
             }
             return new Rendered { w = W, h = H, fps = fps, n = n, frames = frames };
         }

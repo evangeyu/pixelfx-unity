@@ -416,8 +416,10 @@ namespace PixelFx
         public double g = 1, drag, bounce;
         public bool rest;
         public double life = 1, max;
-        /// <summary>Free for the effect: JS effects hang their own fields on a bit (small-explosion's `dusted`).</summary>
+        /// <summary>Free for the effect: JS effects hang their own fields on a bit (small-explosion's `dusted`, ground-slam's
+        /// `pts` and `pvy`): a flag, a number and an object.</summary>
         public bool flag;
+        public double aux;
         public object data;
 
         public Bit copy() => (Bit)MemberwiseClone();

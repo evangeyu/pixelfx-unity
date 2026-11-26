@@ -3,6 +3,7 @@
     "rootNamespace": "PixelFx.Tests",
     "references": [
         "PixelFx.Runtime",
+        "PixelFx.Editor",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

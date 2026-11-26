@@ -98,17 +98,23 @@ namespace PixelFx.Editor
         /// Bake every entry of a bake_list.json (or only those named, by name or pixelfx id). outOverride: an output folder
         /// instead of the config's "out". dry: render and report, write nothing.
         /// </summary>
-        public static Report run(string configPath, IReadOnlyCollection<string> only = null, string outOverride = null, bool dry = false)
+        public sealed class Config
+        {
+            public string outRoot;
+            public readonly List<BakeEntry> entries = new List<BakeEntry>();
+        }
+
+        // Reads bake_list.json: defaults merged into each entry, names checked. Paths resolve against the config's folder.
+        public static Config load(string configPath, string outOverride = null)
         {
             configPath = Path.GetFullPath(configPath);
             var config = JObject.Parse(File.ReadAllText(configPath));
             var configDir = Path.GetDirectoryName(configPath);
             string rel(string p) => Path.IsPathRooted(p) ? p : Path.GetFullPath(Path.Combine(configDir, p));
-            var rep = new Report { outRoot = rel(outOverride ?? (string)config["out"] ?? "../../hgameUnity/Assets/RawResources/Effect/PixelFx") };
+            var cfg = new Config { outRoot = rel(outOverride ?? (string)config["out"] ?? "../../hgameUnity/Assets/RawResources/Effect/PixelFx") };
             var defaults = new JObject { ["pixelsPerUnit"] = 32, ["facing"] = "right", ["maxSheet"] = 2048, ["padding"] = 1 };
             if (config["defaults"] is JObject d)
                 foreach (var kv in d) defaults[kv.Key] = kv.Value;
-            var entries = new List<JObject>();
             var names = new HashSet<string>();
             foreach (JObject e0 in (JArray)config["effects"] ?? new JArray())
             {
@@ -118,11 +124,32 @@ namespace PixelFx.Editor
                 var name = (string)e["name"];
                 if (!Baker.validName(name)) throw new ArgumentException($"entry name \"{name}\" must be lowercase letters, digits and _");
                 if (!names.Add(name)) throw new ArgumentException($"duplicate entry name \"{name}\"");
-                entries.Add(e);
+                cfg.entries.Add(new BakeEntry
+                {
+                    id = (string)e["id"],
+                    name = name,
+                    facing = (string)e["facing"],
+                    fps = optNum(e, "fps"),
+                    seed = optNum(e, "seed"),
+                    options = e["options"] is JObject oo ? (Opts)value(oo) : null,
+                    palettePreset = (string)e["palettePreset"],
+                    end = optNum(e, "end"),
+                    fadeOut = optNum(e, "fadeOut"),
+                    pixelsPerUnit = optNum(e, "pixelsPerUnit") ?? 32,
+                    maxSheet = (int)(optNum(e, "maxSheet") ?? 2048),
+                    padding = (int)(optNum(e, "padding") ?? 1),
+                });
             }
-            foreach (var e in entries)
+            return cfg;
+        }
+
+        public static Report run(string configPath, IReadOnlyCollection<string> only = null, string outOverride = null, bool dry = false)
+        {
+            var cfg = load(configPath, outOverride);
+            var rep = new Report { outRoot = cfg.outRoot };
+            foreach (var be in cfg.entries)
             {
-                string id = (string)e["id"], name = (string)e["name"];
+                string id = be.id, name = be.name;
                 if (only != null && only.Count > 0 && !only.Contains(id) && !only.Contains(name)) continue;
                 if (!FxRegistry.has(id))
                 {
@@ -132,21 +159,6 @@ namespace PixelFx.Editor
                 }
                 try
                 {
-                    var be = new BakeEntry
-                    {
-                        id = id,
-                        name = name,
-                        facing = (string)e["facing"],
-                        fps = optNum(e, "fps"),
-                        seed = optNum(e, "seed"),
-                        options = e["options"] is JObject oo ? (Opts)value(oo) : null,
-                        palettePreset = (string)e["palettePreset"],
-                        end = optNum(e, "end"),
-                        fadeOut = optNum(e, "fadeOut"),
-                        pixelsPerUnit = optNum(e, "pixelsPerUnit") ?? 32,
-                        maxSheet = (int)(optNum(e, "maxSheet") ?? 2048),
-                        padding = (int)(optNum(e, "padding") ?? 1),
-                    };
                     var r = Baker.bake(be, FxRegistry.all[id]);
                     if (r.warning != null) rep.lines.Add(r.warning);
                     if (!dry) BakeWriter.write(r, rep.outRoot);
