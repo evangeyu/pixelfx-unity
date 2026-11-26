@@ -1,0 +1,4 @@
+.parity/
+records/
+node_modules/
+*.meta

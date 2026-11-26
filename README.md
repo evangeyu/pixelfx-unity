@@ -1,0 +1,46 @@
+# pixelfx for Unity
+
+A C# port of [pixelfx](https://github.com/patch-gg/pixelfx): code-drawn pixel art effects, ported line for line from the
+JavaScript original and checked against it value for value and frame for frame. It follows the method of
+[pixelfx-godot](https://github.com/winkidney/pixelfx-godot)'s GDScript port and reuses its reference tooling.
+
+Status: **M1 written, awaiting its first test run in Unity.** The whole core (numbers, randomness, noise, easing, colors,
+V8's sort, the painter, fonts, the simulation, the character rig, acts, moves), a C# baker equal to hgame's
+`tools/pixelfx/bake.mjs`, and two effects (hit-spark, small-explosion) as smoke tests. The other effects come in M2;
+until then they are baked from the JS original.
+
+## Install
+
+Reference it from a project's `Packages/manifest.json` as a local package, and list it as testable to run its tests:
+
+```json
+"dependencies": {
+  "com.pixelfx.unity": "file:/path/to/pixelfx-unity"
+},
+"testables": ["com.pixelfx.unity"]
+```
+
+## Layout
+
+| Path | What |
+|---|---|
+| `Runtime/Core/` | the core (`PixelFx.Runtime`, no UnityEngine dependency) |
+| `Runtime/Fx/` | ported effects, by category, and `Registry.cs` |
+| `Runtime/Bake/` | frames to sprite sheets and json, as hgame's bake.mjs |
+| `Editor/` | writing a bake to PNG and json, running a whole bake_list.json (`PixelFx.Editor`) |
+| `Tests/Editor/` | EditMode tests against values recorded from the JS (`Tests/Fixtures/`) |
+| `Tools~/ref.mjs` | writes the reference data from a pixelfx checkout (`PIXELFX_ROOT`, Node 24) |
+| `Documentation~/PORTING.md` | how to port: names, numbers, colors, collections |
+
+## Checking
+
+```bash
+PIXELFX_ROOT=/path/to/pixelfx node Tools~/ref.mjs --fixtures   # regenerate Tests/Fixtures/core.json (Node 24)
+PIXELFX_ROOT=/path/to/pixelfx node Tools~/ref.mjs impacts/hit-spark   # .parity/js/<id>.json, then copy to Tests/Fixtures/fx/
+```
+
+Then run the EditMode tests in Unity's Test Runner.
+
+## License
+
+MIT, like pixelfx. See LICENSE and NOTICE.md.
