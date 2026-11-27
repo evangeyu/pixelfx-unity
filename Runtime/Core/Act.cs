@@ -349,6 +349,8 @@ namespace PixelFx
     {
         public double t, freeze, shake, amp, push;
         public string skin;
+        /// <summary>JS `skin: null`: the hit takes the skin off the target.</summary>
+        public bool clearSkin;
         public int? at;
     }
 
@@ -865,7 +867,7 @@ namespace PixelFx
             var hits = new List<ActTimingHit>();
             if (a.hits != null)
                 foreach (var h in a.hits)
-                    hits.Add(new ActTimingHit { t = h.t, freeze = h.stop, shake = h.shake, amp = h.amp ?? 0, push = h.target ? h.push : 0, skin = h.skin, at = h.at });
+                    hits.Add(new ActTimingHit { t = h.t, freeze = h.stop, shake = h.shake, amp = h.amp ?? 0, push = h.target ? h.push : 0, skin = h.skin, clearSkin = h.clearSkin, at = h.at });
             var poses = new List<ActTimingPose>();
             if (a.poses != null)
                 foreach (var k in a.poses) poses.Add(new ActTimingPose { t = k.t, how = k.how ?? "smooth", pose = k.pose });

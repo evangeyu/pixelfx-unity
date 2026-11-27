@@ -1,7 +1,6 @@
-// Writes what Baker.bake() makes, the way hgame's tools/pixelfx/bake.mjs writes it: <out>/<name>/{<name>_color.png,
-// <name>_light.png (only when the effect has light), <name>.json}. And BakeList.run(), the C# twin of running bake.mjs
-// over a bake_list.json: the same config, the same defaults, the same output. Effects not ported yet (not in
-// FxRegistry) are reported and skipped, so the JS bake can still make them during the migration.
+// Writes what Baker.bake() makes, the way hgame's tools/pixelfx/bake.mjs wrote it (until M4): <out>/<name>/{<name>_color.png,
+// <name>_light.png (only when the effect has light), <name>.json}. And BakeList.run(), which bakes a whole bake_list.json:
+// the same config, the same defaults, the same output as bake.mjs. An entry whose effect isn't in FxRegistry fails.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -50,8 +49,6 @@ namespace PixelFx.Editor
         public sealed class Report
         {
             public readonly List<string> baked = new List<string>();
-            /// <summary>Entries whose effect isn't ported yet: the JS bake still makes those.</summary>
-            public readonly List<string> skipped = new List<string>();
             public readonly List<string> failed = new List<string>();
             public readonly List<string> lines = new List<string>();
             public string outRoot;
@@ -153,8 +150,8 @@ namespace PixelFx.Editor
                 if (only != null && only.Count > 0 && !only.Contains(id) && !only.Contains(name)) continue;
                 if (!FxRegistry.has(id))
                 {
-                    rep.skipped.Add(name);
-                    rep.lines.Add($"{name,-28} {id,-28} not ported yet: bake it with bake.mjs");
+                    rep.failed.Add(name);
+                    rep.lines.Add($"{name,-28} {id,-28} FAILED: no such effect in FxRegistry");
                     continue;
                 }
                 try

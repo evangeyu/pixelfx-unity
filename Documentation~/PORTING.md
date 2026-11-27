@@ -1,23 +1,36 @@
-# Porting pixelfx from JS to C#
+# Porting pixelfx from JS to C#, and writing effects in C#
+
+Since M4 the JS is gone from the workflow: every effect is kept by frozen golden data, and new effects are written in C#
+(see "Writing a new effect in C#"). The rules below still hold for both: the ported code keeps the JS's numbers until M5
+(hgame `tools/pixelfx/MIGRATION.md`), and a new effect follows the same shape.
 
 The port is **line for line**: same names, same order, same expressions as the JS in a pixelfx checkout
 (`src/core/*.js`, `src/fx/<cat>/<name>.js`). That keeps upstream diffs easy to apply and gives identical pixels.
 The GDScript port in pixelfx-godot already solved most of the JS-to-typed-language problems; read its
 `godot/docs/PORTING.md` too, and when in doubt port the *structure* from the `.gd` file and the *truth* from the `.js`.
 
-Status of the core: see the table at the end. Stage: M3, the C# baker is hgame's default (see hgame `tools/pixelfx/MIGRATION.md`).
+Status of the core: see the table at the end. Stage: M4, no JS (see hgame `tools/pixelfx/MIGRATION.md`).
 
 ## Checking
 
-- `node Tools~/ref.mjs --fixtures` (Node 24, `PIXELFX_ROOT` pointing at the pixelfx checkout) writes
-  `Tests/Fixtures/core.json`: values and painter hashes recorded from the JS core.
+- `GoldenTests`: every effect against `Tests/Golden/fx/<id>.json` and `.png` (`Runtime/Bake/Golden.cs` writes them). Every
+  frame of every variant (default, flip, angle, pal4, recolor, seed7, light, stop for loops) must hash the same, color and
+  light, and draw the same random numbers (count and xor of every `Rng.next()`); 16 frames of the default variant must equal
+  the PNG pixel for pixel, else a diff image goes to `Temp/pixelfx-golden/<id>.diff.png` (golden, now, the difference; color,
+  then light). The first frame that differs is reported, with what differs: a wrong random count points at the simulation,
+  a wrong color with the right count at the drawing. The act timing (windup, recovery, hits, poses) is checked too.
+- The golden data of the 244 ported effects was frozen from the JS (Node 24, `Tools~/ref.mjs`, removed in M4); the C# freezer
+  writes the very same files, byte for byte. `EveryEffectIsFrozen` fails while a registered effect has none.
+- `Tests/Fixtures/core.json`: core values and painter and rig hashes recorded from the JS core, frozen.
 - In Unity: Window > General > Test Runner > EditMode > `PixelFx.Tests.Editor`. The package must be listed under
   `"testables"` in the host project's `Packages/manifest.json`.
 - Exact equality is the rule. `Math.Atan2/Sqrt` match Node 24 on Linux; `sin`, `cos`, `tan`, `pow`, `exp`, `acos`,
   `asin`, `atan`, `cbrt`, and `log` use the bit-exact `Px` twins (V8's fdlibm / `use_std_math_pow`). The ease test alone
-  allows the last bit.
+  allows the last bit. The golden data is exact on Linux (glibc); on Windows and macOS a pow-heavy effect may differ by a
+  pixel (`pow` falls back to the C library's), so check golden tests on Linux.
 - Outside Unity on Linux, `bash Tools~/dotnet-test/run.sh` (supports `--filter "Name~..."`) compiles `Runtime` and
-  `Tests/Editor` under C# 9 / CoreCLR. Unity's Test Runner on Mono remains the authority.
+  `Tests/Editor` under C# 9 / CoreCLR. Unity's Test Runner on Mono remains the authority. Its header lists the explicit
+  runs: contact sheets (`Name=Sheet`), freezing (`Name=Freeze`, `Name=FreezeBakes`), the catalog (`Name=WriteCatalog`).
 
 ## File shape
 
@@ -72,10 +85,9 @@ Every file starts with its `port-of:` line (`git hash-object src/...js`). Upstre
    rest with its own fdlibm port (`sin`/`cos` also differ in the last bit on glibc 2.28+, Windows and macOS), and Node
    24's `use_std_math_pow` special-cases `y == 2` as `x * x` and `y == 0.5` as `sqrt` (where glibc 2.41 `libm.pow(x, 2)`
    can differ by 1 ulp). Use the `Px` twins: `sin`, `cos`, `tan`, `pow`, `exp`, `acos`, `asin`, `atan`, `cbrt`, `log`.
-   When an effect needs another of them, port it from V8's `src/base/ieee754.cc` into `Px.Math.cs` (bit patterns for
-   the constants), check it bit for bit against Node over 10^5 inputs and add vectors to `CoreMathTests` (as
-   `SinCosMatchV8`, `PowMatchesNode24`, `AcosAsinMatchV8`, `AtanMatchesV8`, `CbrtMatchesV8`, `TanMatchesV8` and
-   `LogMatchesV8` do). `a ** b` is `pow(a, b)`.
+   A new effect uses them too (they give the same bits on every platform). Another function (`Math.Tanh`, ...) is fine
+   in a new effect: its golden data is frozen from what it draws on Linux. `a ** b` is `pow(a, b)`. (M5 replaces the
+   twins with `Math.*` and makes the golden comparison tolerant.)
 
 ## Colors
 
@@ -159,7 +171,7 @@ missing key or `null` is `undefined`.
 | `createAct(mod, o)` | `createAct(new MyEffect(), o)`; draw options are parameters: `draw(frame, body: false)` |
 
 `posed()` caches renders by the pose's rounded fields, as the JS does, so a render depends on what was drawn before it in
-the same process. Parity runs start each act with `Rig.clearCache()` (ref.mjs gives each act a fresh process).
+the same process. Start each act you compare with `Rig.clearCache()` (ref.mjs gave each act a fresh process).
 
 ## Porting an effect
 
@@ -168,22 +180,10 @@ the same process. Parity runs start each act with `Rig.clearCache()` (ref.mjs gi
    from the JS (option numbers as `double`: `["seed"] = 4.0`). If the name is taken by a class in the category's
    lib (water's `Ripples`), the effect class gets an `Fx` suffix (`RipplesFx`, still `Ripples.cs`); the ID is unchanged. Helper types whose names collide across categories (e.g. `Drops`/`Drop` in water vs nature) are nested inside `<Cat>Lib` (`NatureLib.Drops`).
 2. A line in `Runtime/Fx/Registry.cs`.
-3. `node Tools~/ref.mjs <cat>/<name>` (Node 24, `PIXELFX_ROOT` set) and copy `.parity/js/<cat>/<name>.json` to
-   `Tests/Fixtures/fx/<cat>/`. `FxParityTests` then checks every frame of every variant (default, flip, angle, pal4,
-   recolor, seed7, light, stop for loops): color and light hashes, and the count and xor of every `Rng.next()`. The first
-   frame that differs is reported, with what differs: a wrong random count points at the simulation, a wrong color with the
-   right count at the drawing.
+3. Until M4, `Tools~/ref.mjs` recorded the JS frames and the test compared them. Since M4 there is no JS reference: an
+   upstream effect ported now (or an upstream change applied to a port) is checked by eye against the JS running in
+   pixelfx's own gallery, through contact sheets, then frozen (`PFX_FREEZE=<id>`), like a new effect.
 4. The effect bakes with `Baker.bake` / `PixelFx.Editor.BakeList.run` like any other.
-
-**Make fixtures with Node 24** (or `Tools~/node24.sh` with an older Node, on Linux). Node 24's `Math.pow` is the C
-library's `pow`; so is Mono's `Math.Pow` in Unity. Node 22 and older use V8's own `pow`, which differs in the last bit
-now and then: in small-explosion that moved one blended dust pixel at frame 24. The same goes for the tests: they are
-exact on Linux (glibc on both sides). On Windows and macOS, Unity's `Math.Pow` comes from another C library, and a
-pow-heavy effect may differ by a pixel there; check parity on Linux. When a frame differs only in color with the right
-random count, suspect `pow` first: `node24.sh` gives the reference, and replaying the JS with glibc math (as
-`glibc-pow.mjs` does for pow) shows whether the JS breaks at the same frame. The `**` operator is V8's pow too, and can't
-be patched at run time: `glibc-pow.mjs` registers `pow-op.mjs`, a module load hook that rewrites ` a ** b ` in the pixelfx
-sources (stripping `?v=...` query strings from `loadEffect()`) into `Math.pow(a, b)` before they run.
 
 Category helpers (`src/fx/<cat>/_lib.js`) go to `Runtime/Fx/<Cat>/<Cat>Lib.cs`, a static class used with
 `using static PixelFx.Effects.<Cat>Lib;`. Port a helper with the first effect that uses it and list it in the file's
@@ -193,11 +193,12 @@ hangs on a `Bit` go in `flag`, `aux` and `data` (and the explosions' molten `hea
 
 ## Baking
 
-`Runtime/Bake/Baker.cs` is hgame's `tools/pixelfx/bake.mjs` in C#: the same entry fields, the same frames
+`Runtime/Bake/Baker.cs` is hgame's former `tools/pixelfx/bake.mjs` in C#: the same entry fields, the same frames
 (`renderFrames`, `edgeFade`), trimming, dedupe, shelf packing, json (written by `Json.stringify` as JS writes it, numbers
-included). `BakeTests` bakes three entries and compares the json text and the SHA-1 of each sheet's RGBA bytes with
-`Tests/Fixtures/bake/bake.json`, made by bake.mjs. `Editor/BakeWriter.cs` writes the PNGs and json (`BakeWriter.write`)
-and runs a whole `bake_list.json` (`BakeList.run`), skipping effects not ported yet.
+included). `BakeTests` bakes hgame's bake_list entries and one more and compares the json text and the SHA-1 of each
+sheet's RGBA bytes with `Tests/Golden/bake.json` (made by bake.mjs for the ported entries, which the C# baker matched byte
+for byte; by the `FreezeBakes` test for entries added since). `Editor/BakeWriter.cs` writes the PNGs and json
+(`BakeWriter.write`) and runs a whole `bake_list.json` (`BakeList.run`); an entry whose id isn't in `FxRegistry` fails.
 
 ## Check and preview (C# twins of check.mjs and render.mjs)
 
@@ -213,19 +214,29 @@ and runs a whole `bake_list.json` (`BakeList.run`), skipping effects not ported 
   `sourceOf(type)` (finds an effect's `.cs` for the unseeded check). Menus belong to the host project; hgame's are in
   `Assets/Editor/PixelFx/PixelFxBakeMenu.cs`.
 
-There is no C# `act.mjs` yet: look at an act through `writeContactSheet(..., all: true)`.
+- `Runtime/Bake/Golden.cs`: `Golden.freeze(id, make)` (the json and PNG), `Golden.render` (one variant, frame by frame).
+  `FxTools.freezeGolden(ids, overwrite)` and `FxTools.unfrozen()` for the Editor (hgame: Tools/PixelFx/冻结新特效金标准).
+- `Runtime/Bake/Catalog.cs`: `Documentation~/CATALOG.md`, the list of every effect (pixelfx's `tools/list.mjs`): grep it.
 
-## Writing a new effect in C# (M3 on)
+There is no C# `act.mjs`: look at an act through `writeContactSheet(..., all: true)`.
 
-Same contract as pixelfx's `docs/AUTHORING.md`, same file shape as a port, minus the JS:
+## Writing a new effect in C#
+
+Same contract as pixelfx's `docs/AUTHORING.md`, same file shape as a port, minus the JS. `ice/frost-bolt` was the first.
 
 1. `Runtime/Fx/<Category>/<Name>.cs`, `ID = "<cat>/<name>"`, no `port-of:` line (write `// new in C#, not in pixelfx`).
-   Use `Rng`/`hash` from the seed, never another random source. Directional effects face right; ground effects stand on y = 0.
+   Use `Rng`/`hash`/`cycle`/`burst` from the seed, never another random source; the `Px` math (`sin`, `cos`, `pow`, ...),
+   not `Math.Sin`. Directional effects face right; ground effects stand on y = 0.
 2. A line in `Registry.cs`.
-3. Render, look, change: contact sheets via `FxTools.writeContactSheet` (hgame: menu Tools/PixelFx/预览烘焙清单). At least
-   three rounds.
-4. `CheckTests` (or hgame's menu Tools/PixelFx/检查已移植特效) until it passes.
-5. No JS fixture exists, so there is no frame parity test; M4's frozen golden images will cover it.
+3. Render, look, change: contact sheets via `FxTools.writeContactSheet` (hgame: menu Tools/PixelFx/预览烘焙清单), or
+   `PFX_SHEET=<id> bash Tools~/dotnet-test/run.sh --filter Name=Sheet` on Linux. Change the worst thing each round; at
+   least three rounds.
+4. `CheckTests` (or hgame's menu Tools/PixelFx/检查已移植特效) until it passes without notes where possible.
+5. Freeze its golden data once it looks right: hgame's menu Tools/PixelFx/冻结新特效金标准, or
+   `bash Tools~/dotnet-test/run.sh --filter Name=Freeze`. From then on `GoldenTests` holds every pixel of it.
+6. `bash Tools~/dotnet-test/run.sh --filter Name=WriteCatalog` (or the `WriteCatalog` test) to list it in `CATALOG.md`.
+7. hgame: an entry in `tools/pixelfx/bake_list.json`, then the bake and prefab menus; add the entry to `BakeTests` and run
+   `FreezeBakes`.
 
 ## Per-frame code
 
@@ -251,6 +262,6 @@ are fine; hoist one into a field only when it captures nothing per call.
 | `act.js` | `Runtime/Core/Act.cs` | lerpPose value kinds, an act played on and off the body; frame parity in M1c |
 | `chain.js` | `Runtime/Core/Chain.cs` | through effects that use it (M2) |
 | tools/lib/fxlib.mjs `renderFrames` | `Runtime/Bake/Render.cs` | through the bake tests |
-| hgame `tools/pixelfx/bake.mjs` | `Runtime/Bake/Baker.cs`, `Json.cs`, `Editor/BakeWriter.cs` | json text and sheet hashes of 3 entries |
-| effects | `Runtime/Fx/` (244 of 244). All 21 categories complete: impacts (11), projectiles (13), fire (12), melee (12), explosions (12), lightning (11), ice (10), water (12), weather (12), nature (13), holy (10), arcane (12), moves (12), shadow (12), status (13), pickups (11), scifi (12), spawn (10), transitions (10), ui (12), critters (12); hgame's bake_list is all among them | every frame of every variant; bake json and sheets; `CheckTests` |
+| hgame `tools/pixelfx/bake.mjs` (removed in M4) | `Runtime/Bake/Baker.cs`, `Json.cs`, `Editor/BakeWriter.cs` | json text and sheet hashes of every bake_list entry and one more |
+| effects | `Runtime/Fx/` (244 of 244, and `ice/frost-bolt`, new in C#). All 21 categories complete: impacts (11), projectiles (13), fire (12), melee (12), explosions (12), lightning (11), ice (10), water (12), weather (12), nature (13), holy (10), arcane (12), moves (12), shadow (12), status (13), pickups (11), scifi (12), spawn (10), transitions (10), ui (12), critters (12); hgame's bake_list is all among them | golden frames (every frame of every variant); bake json and sheets; `CheckTests`, `CheckRuleTests` |
 | category `_lib.js` | `Runtime/Fx/<Category>/<Category>Lib.cs`: impacts, projectiles, fire, melee, explosions, lightning, ice, water, weather, holy, arcane, shadow, status, pickups, scifi, spawn, transitions, ui, critters and nature (`bubble` unused/unported) (`moves` has no `_lib.js`) | through those effects |

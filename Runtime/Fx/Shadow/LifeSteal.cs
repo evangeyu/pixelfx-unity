@@ -49,7 +49,7 @@ namespace PixelFx.Effects
             hits = new List<Hit>
             {
                 new Hit { t = 0.01, stop = 0.07, shake = 0.12, amp = 1, push = 1.6, straw = 12, skin = "red", y = -24 },
-                new Hit { t = 1.6, push = 0, straw = 0, flash = 0, skin = null },
+                new Hit { t = 1.6, push = 0, straw = 0, flash = 0, clearSkin = true },
             },
         };
 

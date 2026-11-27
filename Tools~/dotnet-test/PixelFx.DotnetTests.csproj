@@ -13,7 +13,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)../../Runtime/**/*.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../Tests/Editor/*.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)FxToolsStub.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)Dump.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Sheet.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.8.0" />

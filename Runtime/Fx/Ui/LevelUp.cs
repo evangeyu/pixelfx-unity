@@ -34,7 +34,7 @@ namespace PixelFx.Effects
         public override Meta meta => META;
 
         private static readonly Pose COIL = Pose.of("turn", 0.9, "crouch", 7, "lean", 2, "fx", -6, "fy", -13, "bx", 7, "by", -13, "ffx", -5, "fbx", 6);
-        private static readonly Pose LEAP = Pose.of("turn", 1.1, "y", -16, "crouch", -1, "fx", -6, "fy", -45, "bx", 7, "by", -44, "ffx", -2, "ffy", -8, "fbx", 5, "fby", -3, "toeB", 1);
+        private static readonly Pose LEAP = Pose.of("turn", 1.1, "y", -16, "crouch", -1, "fx", -6, "fy", -45, "bx", 7, "by", -44, "ffx", -2, "ffy", -8, "fbx", 5, "fby", -3, "toeB", true);
         private static readonly Pose PUMP = Pose.of("turn", 0.9, "crouch", 0, "fx", -6, "fy", -45, "bx", 9, "by", -15, "ffx", -3, "fbx", 4);
         private static readonly Act ACT = new Act
         {

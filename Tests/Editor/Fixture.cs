@@ -7,7 +7,8 @@ using NUnit.Framework;
 namespace PixelFx.Tests
 {
     /// <summary>
-    /// Reference data recorded from the JS core (Tests/Fixtures, written by <c>node Tools~/ref.mjs --fixtures</c>).
+    /// Reference data recorded from the JS core (Tests/Fixtures/core.json, written by Tools~/ref.mjs --fixtures until M4;
+    /// frozen since, and partly retired in M5 with the V8-exact math). Golden data for effects and bakes is in Tests/Golden.
     /// Every non-integer number is stored as its exact bytes, <c>{ "$d": "&lt;little-endian hex&gt;" }</c>.
     /// </summary>
     internal static class Fixture

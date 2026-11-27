@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 using static PixelFx.Px;
@@ -8,8 +9,9 @@ using static PixelFx.Tests.Fixture;
 namespace PixelFx.Tests
 {
     /// <summary>
-    /// The C# baker against hgame's tools/pixelfx/bake.mjs: the same entries must give the very same json text and the same
-    /// sheet pixels (Tests/Fixtures/bake/bake.json: the JS json, and the SHA-1 of each sheet's RGBA bytes).
+    /// The baker against its golden bakes (Tests/Golden/bake.json: the json text and the SHA-1 of each sheet's RGBA bytes).
+    /// The ported entries were frozen from hgame's tools/pixelfx/bake.mjs (removed in M4), which the C# baker matched byte
+    /// for byte; entries added since are frozen from the C# baker (the FreezeBakes test).
     /// </summary>
     public class BakeTests
     {
@@ -24,7 +26,13 @@ namespace PixelFx.Tests
             ["plasma_explosion"] = new BakeEntry { id = "explosions/plasma-explosion", name = "plasma_explosion" },
             ["ground_slam"] = new BakeEntry { id = "impacts/ground-slam", name = "ground_slam", end = 1.6 },
             ["heavy_cleave"] = new BakeEntry { id = "melee/heavy-cleave", name = "heavy_cleave", facing = "left" },
+            // new in C# (M4)
+            ["frost_bolt"] = new BakeEntry { id = "ice/frost-bolt", name = "frost_bolt" },
         };
+
+        private static string GoldenPath => Path.GetFullPath($"{PackageRoot}/Tests/Golden/bake.json");
+
+        private static JObject Golden_() => File.Exists(GoldenPath) ? JObject.Parse(File.ReadAllText(GoldenPath)) : new JObject();
 
         public static IEnumerable<string> Names() => Entries.Keys;
 
@@ -37,7 +45,8 @@ namespace PixelFx.Tests
         [TestCaseSource(nameof(Names))]
         public void SameAsBakeMjs(string name)
         {
-            var want = Load("bake/bake.json")[name];
+            var want = Golden_()[name];
+            if (want == null) Assert.Fail($"{name} has no golden bake: run the FreezeBakes test");
             var e = Entries[name];
             var r = Baker.bake(e, FxRegistry.all[e.id]);
             var json = (string)want["json"];
@@ -53,6 +62,29 @@ namespace PixelFx.Tests
             Assert.That(Sha1(r.color), Is.EqualTo((string)want["color"]), "color sheet");
             if (want["light"].Type == JTokenType.Null) Assert.That(r.light, Is.Null, "no light sheet");
             else Assert.That(Sha1(r.light), Is.EqualTo((string)want["light"]), "light sheet");
+        }
+
+        /// <summary>Adds the golden bakes of entries that have none (PFX_FREEZE=all: every entry, on purpose only).</summary>
+        [Test, Explicit]
+        public void FreezeBakes()
+        {
+            var all = Environment.GetEnvironmentVariable("PFX_FREEZE") == "all";
+            var gold = Golden_();
+            foreach (var kv in Entries)
+            {
+                if (!all && gold[kv.Key] != null) continue;
+                var r = Baker.bake(kv.Value, FxRegistry.all[kv.Value.id]);
+                gold[kv.Key] = new JObject
+                {
+                    ["json"] = r.json,
+                    ["color"] = Sha1(r.color),
+                    ["colorSize"] = new JArray(r.sheetW, r.sheetH),
+                    ["light"] = r.light != null ? Sha1(r.light) : null,
+                    ["lightSize"] = r.light != null ? new JArray(r.sheetW, r.sheetH) : null,
+                };
+                TestContext.WriteLine($"froze {kv.Key}");
+            }
+            File.WriteAllText(GoldenPath, gold.ToString(Newtonsoft.Json.Formatting.None));
         }
 
         [Test]

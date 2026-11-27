@@ -94,6 +94,7 @@ namespace PixelFx
             [FrostNova.ID] = () => new FrostNova(),
             [IceCrystal.ID] = () => new IceCrystal(),
             [IceLance.ID] = () => new IceLance(),
+            [FrostBolt.ID] = () => new FrostBolt(),
             [IceShatter.ID] = () => new IceShatter(),
             [IceSpikes.ID] = () => new IceSpikes(),
             [IcicleFall.ID] = () => new IcicleFall(),

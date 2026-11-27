@@ -77,6 +77,32 @@ namespace PixelFx.Editor
             return path;
         }
 
+        /// <summary>This package's Tests/Golden (where GoldenTests reads the golden data).</summary>
+        public static string goldenRoot => Path.GetFullPath("Packages/com.pixelfx.unity/Tests/Golden");
+
+        /// <summary>The registered effects that have no golden data yet.</summary>
+        public static List<string> unfrozen() =>
+            FxRegistry.all.Keys.Where(id => !File.Exists(Golden.jsonPath(goldenRoot, id))).OrderBy(x => x, StringComparer.Ordinal).ToList();
+
+        /// <summary>
+        /// Freeze golden data for ids (effect ids or categories); null or empty: the effects without golden data. An effect that
+        /// is frozen already is refrozen only with overwrite (on purpose: it accepts every pixel it now draws).
+        /// </summary>
+        public static List<Golden.Frozen> freezeGolden(IReadOnlyCollection<string> ids = null, bool overwrite = false)
+        {
+            var root = goldenRoot;
+            var o = new List<Golden.Frozen>();
+            foreach (var id in FxRegistry.all.Keys.OrderBy(x => x, StringComparer.Ordinal))
+            {
+                if (ids != null && ids.Count > 0 && !ids.Any(p => id == p || id.StartsWith(p + "/", StringComparison.Ordinal))) continue;
+                if (!overwrite && File.Exists(Golden.jsonPath(root, id))) continue;
+                var f = Golden.freeze(id, FxRegistry.all[id]);
+                Golden.write(f, root);
+                o.Add(f);
+            }
+            return o;
+        }
+
         static void mirrorRgba(byte[] px, int w, int h)
         {
             for (var y = 0; y < h; y++)

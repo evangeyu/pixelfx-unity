@@ -2,7 +2,8 @@
 
 pixelfx for Unity is a C# port of **pixelfx** (https://github.com/patch-gg/pixelfx), Copyright (c) 2026 Patch and
 Copyright (c) 2026 Hugo Duprez, MIT License (see LICENSE). The port follows the conventions and reuses the reference
-tooling of **pixelfx-godot**'s GDScript port (`Tools~/ref.mjs`, `Runtime/Core/Px.Sort.cs` and the test fixtures).
+tooling of **pixelfx-godot**'s GDScript port (`Runtime/Core/Px.Sort.cs`, the test variants and fixture layout, and its
+`ref.mjs`, which recorded the reference data until M4).
 
 **Hugo Duprez.** `src/core/sim.js` and the effects that say so at the top of their file adapt Sprite Fusion's
 open-source pixel art VFX (https://www.spritefusion.com/pixel-art-vfx), Copyright (c) 2026 Hugo Duprez, MIT License.
