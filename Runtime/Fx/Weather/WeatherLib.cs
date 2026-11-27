@@ -7,6 +7,7 @@
 // All of it is ported.
 // port-of: src/fx/weather/_lib.js@717277559cd687a9af0631e83bc9045ff1d5121d
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using static PixelFx.Px;
 
@@ -97,20 +98,20 @@ namespace PixelFx.Effects
         public double a = 1, k;
     }
 
-    /// <summary>One canvas row for rows(): per column i = x - box.x0. a and k are Float32Arrays in JS, so float here.</summary>
+    /// <summary>One canvas row for rows(): per column i = x - box.x0.</summary>
     public sealed class WRow
     {
         public int w;
         public int[] c, l;
-        public float[] a, k;
+        public double[] a, k;
         public byte[] b;
     }
 
-    /// <summary>A baked tiling noise: w x h cells (a Float32Array in JS).</summary>
+    /// <summary>A baked tiling noise: w x h cells.</summary>
     public sealed class WField
     {
         public int w, h;
-        public float[] d;
+        public double[] d;
     }
 
     /// <summary>A branch of a lightning tree: its points, its width (1 the trunk), how deep a fork it is.</summary>
@@ -130,9 +131,9 @@ namespace PixelFx.Effects
     public static class WeatherLib
     {
         private static readonly double[] BAYER = MakeBayer();
-        private static readonly PassOut OUT = new PassOut();
-        private static readonly WRow ROW = new WRow();
-        private static readonly Dictionary<string, WField> FIELDS = new Dictionary<string, WField>();
+        [ThreadStatic] private static PassOut passOut;
+        [ThreadStatic] private static WRow rowBuffer;
+        private static readonly ConcurrentDictionary<string, WField> FIELDS = new ConcurrentDictionary<string, WField>();
 
         private static double[] MakeBayer()
         {
@@ -176,7 +177,7 @@ namespace PixelFx.Effects
         public static void pass(Painter p, Meta meta, double y0, double y1, Action<double, double, PassOut> fn)
         {
             var B = box(meta);
-            var o = OUT;
+            var o = passOut ??= new PassOut();
             y0 = Math.Max(B.y0, Math.Floor(y0));
             y1 = Math.Min(B.y1 - 1, Math.Ceiling(y1));
             if (y0 > y1) return;
@@ -240,15 +241,15 @@ namespace PixelFx.Effects
         {
             var B = box(meta);
             var w = (int)B.w;
-            var R = ROW;
+            var R = rowBuffer ??= new WRow();
             if (R.w != w)
             {
                 R.w = w;
                 R.c = new int[w];
-                R.a = new float[w];
+                R.a = new double[w];
                 R.b = new byte[w];
                 R.l = new int[w];
-                R.k = new float[w];
+                R.k = new double[w];
             }
             y0 = Math.Max(B.y0, Math.Floor(y0));
             y1 = Math.Min(B.y1 - 1, Math.Ceiling(y1));
@@ -319,7 +320,7 @@ namespace PixelFx.Effects
             cells ??= new[] { 4, 8, 16, 32 };
             var key = jsNum(seed) + "|" + w + "|" + h + "|" + string.Join(",", cells);
             if (FIELDS.TryGetValue(key, out var F)) return F;
-            var d = new float[w * h];
+            var d = new double[w * h];
             double amp = 0.5, total = 0;
             foreach (var n in cells)
             {
@@ -331,14 +332,13 @@ namespace PixelFx.Effects
                         double gx = x / cs, gy = ((double)y / h) * nrows, ix = Math.Floor(gx), iy = Math.Floor(gy), u = gx - ix, v = gy - iy;
                         double su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v);
                         double top = at(ix, iy) + (at(ix + 1, iy) - at(ix, iy)) * su, bot = at(ix, iy + 1) + (at(ix + 1, iy + 1) - at(ix, iy + 1)) * su;
-                        d[y * w + x] = (float)(d[y * w + x] + (top + (bot - top) * sv) * amp);
+                        d[y * w + x] = (d[y * w + x] + (top + (bot - top) * sv) * amp);
                     }
                 total += amp;
                 amp *= 0.5;
             }
-            for (var i = 0; i < d.Length; i++) d[i] = (float)(d[i] / total);
-            FIELDS[key] = F = new WField { w = w, h = h, d = d };
-            return F;
+            for (var i = 0; i < d.Length; i++) d[i] = (d[i] / total);
+            return FIELDS.GetOrAdd(key, new WField { w = w, h = h, d = d });
         }
 
         // the seed as JS prints it in the cache key: only its identity matters

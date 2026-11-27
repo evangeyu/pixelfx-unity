@@ -31,7 +31,7 @@ namespace PixelFx.Effects
         };
         public override Meta meta => META;
 
-        private static readonly CritterGrid GRID = new CritterGrid(-30, -64, 60, 66);
+        [ThreadStatic] private static CritterGrid grid;
         private const double D = 1.8, T_SQ = 0.5, T_UP = 0.84, T_LIFT = 0.9, T_LAND = 1.44, SNAP = 0.965;
         private const double W0 = 30, H0 = 22, VC = 0.4, G = 640, POP = 0.4;
         private const int NDROP = 12;
@@ -98,7 +98,7 @@ namespace PixelFx.Effects
             {
                 if (!inside(P, x, y)) return 0;
                 o.t = 1;
-                o.a = 0.92f;
+                o.a = 0.92;
                 int i = lit(x, y, 0.42) ? 5 : lit(x, y, 0.7) ? 4 : 3;
                 double v = (yb - y) / P.H;
                 if (v < 0.3 && inside(P, x, y + 1.4)) i = !inside(P, x, y + 2.4) ? 5 : v < 0.2 ? 4 : i;
@@ -181,7 +181,7 @@ namespace PixelFx.Effects
             var C = fit(o.colors("palette"), 7);
             var P = pose(t, hop);
             double yb = P.by - 1, age = P.age;
-            var g = GRID;
+            var g = (grid ??= new CritterGrid(-30, -64, 60, 66));
             body(g, C, P);
             face(g, C, P, t);
             bubbleIn(g, C, P, t);

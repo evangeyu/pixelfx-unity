@@ -133,21 +133,22 @@ namespace PixelFx.Effects
         private sealed class TorusMap
         {
             public int X0, Y0, W, H;
-            public float[] z, n;
+            public double[] z, n;
             public double ca, sa;
         }
 
-        private static TorusMap TORUS;
+        private static readonly Lazy<TorusMap> TORUS = new Lazy<TorusMap>(buildTorusMap);
 
-        private static TorusMap torusMap()
+        private static TorusMap torusMap() => TORUS.Value;
+
+        private static TorusMap buildTorusMap()
         {
-            if (TORUS != null) return TORUS;
             double sa = SY, ca = Math.Sqrt(1 - SY * SY);
             int X0 = -(int)Math.Ceiling(RR + TR) - 1, Y0 = (int)Math.Floor(TY - RR * SY - TR) - 2;
             int W = 2 * -X0 + 2, H = (int)Math.Ceiling(TY + RR * SY + TR) + 3 - Y0;
-            var z = new float[W * H];
+            var z = new double[W * H];
             for (var i = 0; i < z.Length; i++) z[i] = -1e9f;
-            var n = new float[W * H * 3];
+            var n = new double[W * H * 3];
             for (var i = 0; i < 480; i++)
             {
                 double phi = (i / 480.0) * TAU, cp = cos(phi), sp = sin(phi);
@@ -159,14 +160,14 @@ namespace PixelFx.Effects
                     var k = (int)py * W + (int)px;
                     if (d > z[k])
                     {
-                        z[k] = (float)d;
-                        n[k * 3] = (float)(cs * cp);
-                        n[k * 3 + 1] = (float)ss;
-                        n[k * 3 + 2] = (float)(cs * sp);
+                        z[k] = d;
+                        n[k * 3] = (cs * cp);
+                        n[k * 3 + 1] = ss;
+                        n[k * 3 + 2] = (cs * sp);
                     }
                 }
             }
-            return TORUS = new TorusMap { X0 = X0, Y0 = Y0, W = W, H = H, z = z, n = n, ca = ca, sa = sa };
+            return new TorusMap { X0 = X0, Y0 = Y0, W = W, H = H, z = z, n = n, ca = ca, sa = sa };
         }
 
         private static double[] norm(double x, double y, double z)

@@ -68,8 +68,8 @@ namespace PixelFx.Effects
             StatusLib.bitmap(new[] { "...#.#...", "...#.#...", "..##.##..", "###...###", ".........", "###...###", "..##.##..", "...#.#...", "...#.#..." }),
         };
 
-        private static readonly ConditionalWeakTable<Mask, Dictionary<(double seed, bool trace), List<List<(double x, double y)>>>> CRACKS =
-            new ConditionalWeakTable<Mask, Dictionary<(double seed, bool trace), List<List<(double x, double y)>>>>();
+        [ThreadStatic] private static ConditionalWeakTable<Mask, Dictionary<(double seed, bool trace), List<List<(double x, double y)>>>> _CRACKS;
+        private static ConditionalWeakTable<Mask, Dictionary<(double seed, bool trace), List<List<(double x, double y)>>>> CRACKS => _CRACKS ??= new ConditionalWeakTable<Mask, Dictionary<(double seed, bool trace), List<List<(double x, double y)>>>>();
 
         private static List<List<(double x, double y)>> cracks(Actor a, double seed)
         {

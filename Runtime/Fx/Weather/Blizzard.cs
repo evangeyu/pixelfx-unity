@@ -53,8 +53,12 @@ namespace PixelFx.Effects
             new Layer { n = 34, m = new double[] { 6, 7 }, len = new double[] { 10, 16 }, drop = new double[] { 30, 70 }, col = new[] { 4, 6, 7 }, near = true },
         };
 
-        // Float32Arrays in JS
-        private static readonly float[] GX = new float[320], WV = new float[320];
+        private sealed class RenderBuffers
+        {
+            public readonly double[] GX = new double[320], WV = new double[320];
+        }
+
+        [ThreadStatic] private static RenderBuffers renderBuffers;
 
         public override void drawBack(Painter p, double t, Opts o)
         {
@@ -105,38 +109,39 @@ namespace PixelFx.Effects
         // sheets of blown snow: long thin translucent bands racing with the wind, thick in a gust and thin between
         private static void sheets(Painter p, double t, double S, int[] C, int near)
         {
+            var buffers = renderBuffers ??= new RenderBuffers();
             var F = field(S * 3 + 7 + near, 256, 128);
             double shift = (256 * (near != 0 ? 3 : 2) * t) / D, y0 = near != 0 ? -110 : -170;
             int c = near != 0 ? C[6] : C[5], haze = mix(C[2], C[3], 0.5);
             double sy = near != 0 ? 4.5 : 3.2, th = near != 0 ? 0.58 : 0.54;
             for (var i = 0; i < 320; i++)
             {
-                GX[i] = (float)gustAt(i - 160 + 0.5, t);
-                WV[i] = (float)(5 * sin((i - 160) * 0.021 - (TAU * t) / D + near * 2));
+                buffers.GX[i] = gustAt(i - 160 + 0.5, t);
+                buffers.WV[i] = (5 * sin((i - 160) * 0.021 - (TAU * t) / D + near * 2));
             }
             rows(p, META, y0, 4, (y, R) =>
             {
                 var fade = near != 0 ? smooth(-110, -40, y) : 1;
                 for (var i = 0; i < 320; i++)
                 {
-                    double g = GX[i], n = sample(F, (i - 160) * 0.16 - shift, (y + WV[i]) * sy + 40), d = (n - th) * 2.2 * (0.35 + g) * fade;
+                    double g = buffers.GX[i], n = sample(F, (i - 160) * 0.16 - shift, (y + buffers.WV[i]) * sy + 40), d = (n - th) * 2.2 * (0.35 + g) * fade;
                     // the far pass is also the whiteout haze behind everything, thicker in a gust
                     if (near != 0)
                     {
                         if (d <= 0.02) continue;
                         R.c[i] = c;
-                        R.a[i] = (float)Math.Min(0.5, d);
+                        R.a[i] = Math.Min(0.5, d);
                     }
                     else
                     {
                         R.c[i] = d > 0.08 ? c : haze;
-                        R.a[i] = (float)(0.3 + 0.12 * g + Math.Min(0.42, Math.Max(0, d)));
+                        R.a[i] = (0.3 + 0.12 * g + Math.Min(0.42, Math.Max(0, d)));
                     }
                     R.b[i] = 1;
                     if (d > 0.05)
                     {
                         R.l[i] = C[5];
-                        R.k[i] = (float)(d * 0.08);
+                        R.k[i] = (d * 0.08);
                     }
                 }
             });
@@ -145,35 +150,36 @@ namespace PixelFx.Effects
         // the ground: a low drift with a white crest, spindrift streaming low along it, plumes blown off the crest
         private static void ground(Painter p, Painter q, double t, double S, int[] C)
         {
+            var buffers = renderBuffers ??= new RenderBuffers();
             var F = field(S * 5 + 1, 256, 128);
             var shift = (256 * 4 * t) / D;
             for (var i = 0; i < 320; i++)
             {
-                GX[i] = (float)gustAt(i - 160 + 0.5, t);
-                WV[i] = (float)bank(i - 160 + 0.5);
+                buffers.GX[i] = gustAt(i - 160 + 0.5, t);
+                buffers.WV[i] = bank(i - 160 + 0.5);
             }
             rows(p, META, -16, 9, (y, R) =>
             {
                 for (var i = 0; i < 320; i++)
                 {
-                    double x = i - 160 + 0.5, top = WV[i], d = y - top;
+                    double x = i - 160 + 0.5, top = buffers.WV[i], d = y - top;
                     if (d >= 0)
                     {
                         R.c[i] = d < 1 ? WHITE : d < 2 ? C[6] : d < 4 ? C[5] : C[4];
                         if (d < 1)
                         {
                             R.l[i] = C[6];
-                            R.k[i] = 0.1f;
+                            R.k[i] = 0.1;
                         }
                         continue;
                     }
                     // spindrift: a low, fast, streaky haze hugging the drift
                     if (y < -14) continue;
-                    double n = sample(F, x * 0.5 - shift, y * 3 + 9), s = (n - 0.5) * 3 * smooth(-14, -1, y) * (0.4 + GX[i]);
+                    double n = sample(F, x * 0.5 - shift, y * 3 + 9), s = (n - 0.5) * 3 * smooth(-14, -1, y) * (0.4 + buffers.GX[i]);
                     if (s > 0.02)
                     {
                         R.c[i] = C[6];
-                        R.a[i] = (float)Math.Min(0.55, s);
+                        R.a[i] = Math.Min(0.55, s);
                         R.b[i] = 1;
                     }
                 }

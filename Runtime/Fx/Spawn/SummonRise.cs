@@ -41,7 +41,7 @@ namespace PixelFx.Effects
         {
             public int w, h;
             public byte[] part, crease;
-            public float[] amb, down, rim;
+            public double[] amb, down, rim;
             public List<(int x, int y)> outline, eyes, tusks;
             public (int x, int y)[] glints;
         }
@@ -120,11 +120,11 @@ namespace PixelFx.Effects
                 for (var k = 0; k < parts.Length; k++)
                     if (parts[k][i] != 0) { part[i] = (byte)(k + 1); break; }
             bool on(int x, int y) => x >= 0 && y >= 0 && x < W && y < H && part[y * W + x] > 0;
-            float[] blur(byte[] src)
+            double[] blur(byte[] src)
             {
-                var a = new float[N];
+                var a = new double[N];
                 for (var i = 0; i < N; i++) a[i] = src[i];
-                var b = new float[N];
+                var b = new double[N];
                 for (var pass = 0; pass < 2; pass++)
                 {
                     for (var y = 0; y < H; y++)
@@ -132,21 +132,21 @@ namespace PixelFx.Effects
                         {
                             double s = 0;
                             for (var d = -2; d <= 2; d++) s += x + d >= 0 && x + d < W ? a[y * W + x + d] : 0;
-                            b[y * W + x] = (float)(s / 5);
+                            b[y * W + x] = (s / 5);
                         }
                     for (var y = 0; y < H; y++)
                         for (var x = 0; x < W; x++)
                         {
                             double s = 0;
                             for (var d = -2; d <= 2; d++) s += y + d >= 0 && y + d < H ? b[(y + d) * W + x] : 0;
-                            a[y * W + x] = (float)(s / 5);
+                            a[y * W + x] = (s / 5);
                         }
                 }
                 return a;
             }
-            var amb = new float[N];
-            var down = new float[N];
-            var rim = new float[N];
+            var amb = new double[N];
+            var down = new double[N];
+            var rim = new double[N];
             var crease = new byte[N];
             var dirs4 = new[] { (1, 0), (-1, 0), (0, 1), (0, -1) };
             for (var k = 0; k < parts.Length; k++)
@@ -161,8 +161,8 @@ namespace PixelFx.Effects
                         double gx = at(x + 1, y) - at(x - 1, y), gy = at(x, y + 1) - at(x, y - 1), g = hypot(gx, gy);
                         if (g == 0) g = 1e-6;
                         double ox = -gx / g, oy = -gy / g, e = clamp(g / 0.28);
-                        amb[i] = (float)(0.42 + e * (0.4 * Math.Max(0, -oy) + 0.14 * Math.Max(0, -ox) - 0.3 * Math.Max(0, oy) - 0.08 * Math.Max(0, ox)));
-                        down[i] = (float)(e * Math.Max(0, oy) * (Math.Abs(x + 0.5 - C) < 7 && y > 27 ? 0.3 : 1));
+                        amb[i] = (0.42 + e * (0.4 * Math.Max(0, -oy) + 0.14 * Math.Max(0, -ox) - 0.3 * Math.Max(0, oy) - 0.08 * Math.Max(0, ox)));
+                        down[i] = (e * Math.Max(0, oy) * (Math.Abs(x + 0.5 - C) < 7 && y > 27 ? 0.3 : 1));
                         foreach (var (dx, dy) in dirs4)
                         {
                             int j = (y + dy) * W + x + dx;
@@ -175,7 +175,7 @@ namespace PixelFx.Effects
                 {
                     if (!on(x, y)) continue;
                     double k = !on(x, y + 1) ? 1 : !on(x, y + 2) ? 0.5 : 0;
-                    rim[y * W + x] = (float)(Math.Abs(x + 0.5 - C) < 7 && y > 27 ? k * 0.3 : k);
+                    rim[y * W + x] = (Math.Abs(x + 0.5 - C) < 7 && y > 27 ? k * 0.3 : k);
                 }
             var outline = new List<(int, int)>();
             for (var y = -1; y <= H; y++)

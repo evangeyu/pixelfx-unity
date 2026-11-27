@@ -1,5 +1,4 @@
-// JSON written the way JS's JSON.stringify(value, null, indent) writes it, numbers included, so a C# bake gives the very
-// file the JS bake (hgame tools/pixelfx/bake.mjs) does.
+// JSON written the way JS's JSON.stringify(value, null, indent) writes it, numbers included.
 using System;
 using System.Collections;
 using System.Collections.Generic;

@@ -1,6 +1,5 @@
-// Writes what Baker.bake() makes, the way hgame's tools/pixelfx/bake.mjs wrote it (until M4): <out>/<name>/{<name>_color.png,
-// <name>_light.png (only when the effect has light), <name>.json}. And BakeList.run(), which bakes a whole bake_list.json:
-// the same config, the same defaults, the same output as bake.mjs. An entry whose effect isn't in FxRegistry fails.
+// Writes what Baker.bake() makes: <out>/<name>/{<name>_color.png, <name>_light.png (only when the effect has light),
+// <name>.json}. And BakeList.run(), which bakes a whole bake_list.json. An entry whose effect isn't in FxRegistry fails.
 using System;
 using System.Collections.Generic;
 using System.IO;

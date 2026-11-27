@@ -7,9 +7,12 @@ namespace PixelFx
 {
     public sealed class Rng
     {
-        /// <summary>Parity tracing: how many numbers were drawn and their xor, across every Rng (tests only; not thread-safe).</summary>
+        /// <summary>Parity tracing for every Rng on the current rendering thread.</summary>
+        [ThreadStatic]
         public static bool traceOn;
+        [ThreadStatic]
         public static long traceN;
+        [ThreadStatic]
         public static uint traceX;
 
         /// <summary>The state, like the JS <c>s</c> field (some effects read or reseed it).</summary>

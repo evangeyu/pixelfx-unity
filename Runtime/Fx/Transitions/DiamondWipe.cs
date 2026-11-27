@@ -3,6 +3,7 @@
 // Copyright (c) 2026 Hugo Duprez.
 // port-of: src/fx/transitions/diamond-wipe.js@518680ebe5412e8684915bf2a5c7314ddc37a59e
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using static PixelFx.Px;
 
@@ -24,7 +25,7 @@ namespace PixelFx.Effects
         private const double HD = S / 2.0 + 1, GROW = 0.24, IN0 = 0.04, IN1 = 0.66, OUT0 = 1.05, OUT1 = 1.56;
 
         private struct Diamond { public double cx, cy, tin, tout, spin; public bool glint; }
-        private static readonly Dictionary<double, List<Diamond>> cache = new Dictionary<double, List<Diamond>>();
+        private static readonly ConcurrentDictionary<double, List<Diamond>> cache = new ConcurrentDictionary<double, List<Diamond>>();
 
         private static List<Diamond> lattice(double seed)
         {

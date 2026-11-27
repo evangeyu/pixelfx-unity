@@ -31,7 +31,7 @@ namespace PixelFx.Effects
         public override Meta meta => META;
 
         private const double D = 4.8;
-        private static readonly CritterGrid GRID = new CritterGrid(-28, -12, 34, 24);
+        [ThreadStatic] private static CritterGrid grid;
         private static readonly (double x, double y, double s, bool back, double ph)[] SCHOOL =
         {
             (-34, -16, 0.72, true, 0.1), (2, -20, 0.68, true, 0.55), (30, -10, 0.7, true, 0.3),
@@ -108,7 +108,7 @@ namespace PixelFx.Effects
             double seed = o.num("seed", 1), t = shift(time, D, seed);
             var C = fit(o.colors("palette"), 7);
             var Sp = fit(o.colors("stripe"), 3);
-            var g = GRID;
+            var g = (grid ??= new CritterGrid(-28, -12, 34, 24));
             foreach (var (x0, w, ph) in new[] { (-30.0, 10.0, 0.0), (14.0, 7.0, 2.1), (44.0, 12.0, 4.0) })
             {
                 double sw = sin((t / D) * TAU + ph) * 4;

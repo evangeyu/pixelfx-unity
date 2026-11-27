@@ -2,6 +2,7 @@
 // (https://www.spritefusion.com/pixel-art-vfx/sparkle), MIT License, Copyright (c) 2026 Hugo Duprez.
 // port-of: src/fx/transitions/pixel-dissolve.js@63ce05499f0ccf8561092f03dcae9f03189ba57f
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using static PixelFx.Px;
 
@@ -29,7 +30,7 @@ namespace PixelFx.Effects
             public bool glint;
         }
 
-        private static readonly Dictionary<double, List<Block>> cache = new Dictionary<double, List<Block>>();
+        private static readonly ConcurrentDictionary<double, List<Block>> cache = new ConcurrentDictionary<double, List<Block>>();
 
         private static List<Block> layout(double seed)
         {
@@ -44,14 +45,14 @@ namespace PixelFx.Effects
                         for (int i = 0; i < n; i++)
                             blocks.Add(new Block { x = cx * CELL + i * s, y = cy * CELL + j * s, s = s });
                 }
-            float[] rank(Func<Block, double> key)
+            double[] rank(Func<Block, double> key)
             {
                 var v = new double[blocks.Count];
                 var idx = new int[blocks.Count];
                 for (int i = 0; i < blocks.Count; i++) { v[i] = key(blocks[i]); idx[i] = i; }
                 Array.Sort(idx, (a, b) => { int cmp = v[a].CompareTo(v[b]); return cmp != 0 ? cmp : a.CompareTo(b); });
-                var outArr = new float[blocks.Count];
-                for (int k = 0; k < idx.Length; k++) outArr[idx[k]] = (float)((double)k / (blocks.Count - 1));
+                var outArr = new double[blocks.Count];
+                for (int k = 0; k < idx.Length; k++) outArr[idx[k]] = ((double)k / (blocks.Count - 1));
                 return outArr;
             }
             double at(Block b, double sd) => fbm((b.x + b.s / 2.0) / 64, (b.y + b.s / 2.0) / 64, sd, 3);

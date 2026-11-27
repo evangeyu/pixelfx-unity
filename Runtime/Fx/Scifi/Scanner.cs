@@ -57,8 +57,10 @@ namespace PixelFx.Effects
             public Dictionary<int, (int minX, int maxX)> rows;
         }
 
-        private static readonly ConditionalWeakTable<Actor, BodyInfo> bodies = new ConditionalWeakTable<Actor, BodyInfo>();
-        private static readonly ConditionalWeakTable<Actor, Dictionary<string, Ghosts>> ghostCache = new ConditionalWeakTable<Actor, Dictionary<string, Ghosts>>();
+        [ThreadStatic] private static ConditionalWeakTable<Actor, BodyInfo> _bodies;
+        private static ConditionalWeakTable<Actor, BodyInfo> bodies => _bodies ??= new ConditionalWeakTable<Actor, BodyInfo>();
+        [ThreadStatic] private static ConditionalWeakTable<Actor, Dictionary<string, Ghosts>> _ghostCache;
+        private static ConditionalWeakTable<Actor, Dictionary<string, Ghosts>> ghostCache => _ghostCache ??= new ConditionalWeakTable<Actor, Dictionary<string, Ghosts>>();
 
         private static BodyInfo body(Actor A)
         {

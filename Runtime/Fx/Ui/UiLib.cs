@@ -43,8 +43,8 @@ namespace PixelFx.Effects
 
     public static class UiLib
     {
-        private static short[] ids = new short[4096];
-        private static byte[] edges = new byte[4096];
+        [ThreadStatic] private static short[] wordIds;
+        [ThreadStatic] private static byte[] wordEdges;
 
         public static SpellResult spell(string str, string font = "big")
         {
@@ -88,11 +88,14 @@ namespace PixelFx.Effects
             int x0 = (int)Math.Floor(minX) - 1 - ow, y0 = (int)Math.Floor(minY) - 1 - ow;
             int x1 = (int)Math.Ceiling(maxX) + 2 + ow, y1 = (int)Math.Ceiling(maxY) + 3 + ow;
             int W = x1 - x0, H = y1 - y0;
-            if (W * H > ids.Length)
+            if (wordIds == null || W * H > wordIds.Length)
             {
-                ids = new short[W * H * 2];
-                edges = new byte[W * H * 2];
+                int size = Math.Max(4096, W * H * 2);
+                wordIds = new short[size];
+                wordEdges = new byte[size];
             }
+            var ids = wordIds;
+            var edges = wordEdges;
             Array.Clear(ids, 0, W * H);
             bool bit(bool[] r, int col) => col >= 0 && col < r.Length && r[col];
             for (int k = 0; k < items.Count; k++)

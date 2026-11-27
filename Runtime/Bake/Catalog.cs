@@ -4,7 +4,6 @@
 // new in C#, not in pixelfx
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Text;
 
@@ -32,7 +31,7 @@ namespace PixelFx
                     if (m.loop) kind.Add("loop");
                     if (e.act != null) kind.Add("act");
                     if (m.actor > 0) kind.Add("actor");
-                    sb.Append($"| `{id}` | {cell(m.desc)} | {cell(string.Join(", ", m.tags))} | {m.size[0]}x{m.size[1]} | {m.duration.ToString(CultureInfo.InvariantCulture)} | {string.Join(" ", kind)} |\n");
+                    sb.Append($"| `{id}` | {cell(m.desc)} | {cell(string.Join(", ", m.tags))} | {m.size[0]}x{m.size[1]} | {Json.num(Math.Round(m.duration, 3))} | {string.Join(" ", kind)} |\n");
                 }
             }
             return sb.ToString();

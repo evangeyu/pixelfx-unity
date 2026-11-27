@@ -34,8 +34,10 @@ namespace PixelFx.Effects
 
     public static class StatusLib
     {
-        private static readonly ConditionalWeakTable<Mask, ActorShape> SHAPES = new ConditionalWeakTable<Mask, ActorShape>();
-        private static readonly ConditionalWeakTable<Mask, List<EyeInfo>> EYES = new ConditionalWeakTable<Mask, List<EyeInfo>>();
+        [ThreadStatic] private static ConditionalWeakTable<Mask, ActorShape> _SHAPES;
+        private static ConditionalWeakTable<Mask, ActorShape> SHAPES => _SHAPES ??= new ConditionalWeakTable<Mask, ActorShape>();
+        [ThreadStatic] private static ConditionalWeakTable<Mask, List<EyeInfo>> _EYES;
+        private static ConditionalWeakTable<Mask, List<EyeInfo>> EYES => _EYES ??= new ConditionalWeakTable<Mask, List<EyeInfo>>();
 
         public static ActorShape shape(Actor a)
         {

@@ -29,7 +29,7 @@ namespace PixelFx.Effects
         public override Meta meta => META;
 
         private const double D = 3.2;
-        private static readonly CritterGrid GRID = new CritterGrid(-22, -20, 44, 40);
+        [ThreadStatic] private static CritterGrid grid;
         private static readonly double[][] FORE = { new double[] { 0, -1 }, new double[] { 3, -6 }, new double[] { 8, -11 }, new double[] { 13, -12.5 }, new double[] { 16.5, -10.5 }, new double[] { 16.5, -6 }, new double[] { 13, -1.5 }, new double[] { 7, 1 }, new double[] { 2, 1.5 } };
         private static readonly double[][] HIND = { new double[] { 0, 1 }, new double[] { 6, 1.5 }, new double[] { 11, 4 }, new double[] { 12.5, 8.5 }, new double[] { 10.5, 12.5 }, new double[] { 6.5, 13.5 }, new double[] { 3, 11 }, new double[] { 0.5, 6 } };
         private static readonly (double a, double b)[] BURSTS = { (0, 0.95), (1.5, 2.55) };
@@ -164,7 +164,7 @@ namespace PixelFx.Effects
                 p.glow(x, y, 6, C[4], 0.5 * a * tw);
                 if (i % 9 == 0 && tw > 0.85 && k < 0.5) sparkle(p, x, y, 2, C[6], C[5], 0.3 * a);
             });
-            var g = GRID;
+            var g = (grid ??= new CritterGrid(-22, -20, 44, 40));
             butterfly(g, C, Sp, w);
             g.draw(p, 1, S.x, S.y);
             p.glow(S.x, S.y, 38, C[4], 0.16 + 0.14 * w);

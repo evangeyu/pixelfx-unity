@@ -36,7 +36,8 @@ namespace PixelFx.Effects
 
         private const double D = 2, GAP = 8;
         private const int FR = 30;
-        private static readonly Dictionary<string, Ghosts> cache = new Dictionary<string, Ghosts>();
+        [ThreadStatic] private static Dictionary<string, Ghosts> _cache;
+        private static Dictionary<string, Ghosts> cache => _cache ??= new Dictionary<string, Ghosts>();
 
         private static Ghosts ghosts(double seed, int[] F, double L)
         {

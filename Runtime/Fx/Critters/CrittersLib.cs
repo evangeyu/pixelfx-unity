@@ -29,7 +29,7 @@ namespace PixelFx.Effects
     {
         public readonly int x0, y0, w, h;
         public readonly int[] c;
-        public readonly float[] a;
+        public readonly double[] a;
         public readonly byte[] tag;
         public byte[] d;
 
@@ -40,7 +40,7 @@ namespace PixelFx.Effects
             this.w = w;
             this.h = h;
             c = new int[w * h];
-            a = new float[w * h];
+            a = new double[w * h];
             tag = new byte[w * h];
         }
 
@@ -56,7 +56,7 @@ namespace PixelFx.Effects
             if (i >= 0 && col != 0)
             {
                 c[i] = col;
-                a[i] = (float)alpha;
+                a[i] = alpha;
                 tag[i] = (byte)tg;
             }
         }
@@ -79,7 +79,7 @@ namespace PixelFx.Effects
             if (i >= 0) c[i] = 0;
         }
 
-        public sealed class CellOut { public float a = 1; public int t; }
+        public sealed class CellOut { public double a = 1; public int t; }
         private readonly CellOut co = new CellOut();
 
         public void shade(double x0, double y0, double x1, double y1, Func<double, double, CellOut, int> fn)
@@ -104,7 +104,7 @@ namespace PixelFx.Effects
             {
                 double nx = (x - cx) / rx, ny = (y - cy) / ry;
                 if (nx * nx + ny * ny > 1) return 0;
-                o.a = (float)alpha;
+                o.a = alpha;
                 return cFn(nx, ny);
             });
         }
@@ -135,7 +135,7 @@ namespace PixelFx.Effects
                     shade(x - rr, y - rr, x + rr, y + rr, (px, py, o) =>
                     {
                         double dist = hypot(px - x, py - y) / rr;
-                        o.a = (float)alpha;
+                        o.a = alpha;
                         return dist > 1 ? 0 : cFn(u, dist);
                     });
                 }
@@ -159,7 +159,7 @@ namespace PixelFx.Effects
                     double xi = pts[i][0], yi = pts[i][1], xj = pts[j][0], yj = pts[j][1];
                     if ((yi > y) != (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
                 }
-                o.a = (float)alpha;
+                o.a = alpha;
                 return inside ? cFn(x, y) : 0;
             });
         }
@@ -214,13 +214,13 @@ namespace PixelFx.Effects
                     bool l = x > 0 && src[i - 1] != 0, r = x < w - 1 && src[i + 1] != 0, u = y > 0 && src[i - w] != 0, dn = y < h - 1 && src[i + w] != 0;
                     if (!(l || r || u || dn)) continue;
                     int col = fn(x0 + x, y0 + y, (l ? 1 : 0) - (r ? 1 : 0), (u ? 1 : 0) - (dn ? 1 : 0));
-                    if (col != 0) { c[i] = col; a[i] = (float)alpha; tag[i] = 255; }
+                    if (col != 0) { c[i] = col; a[i] = alpha; tag[i] = 255; }
                 }
         }
 
         public void outline(int col, double alpha = 1) => outline((_, _, _, _) => col, alpha);
 
-        public void recolor(Func<int, int, int, float, byte, int> fn)
+        public void recolor(Func<int, int, int, double, byte, int> fn)
         {
             for (int i = 0; i < w * h; i++)
             {

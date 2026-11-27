@@ -73,7 +73,7 @@ namespace PixelFx.Effects
         private Rng R;
         private double seed, box, boy, t;
         private FieldData A, B;
-        private float[] heat, fleck, jit, vein, FL, HV;
+        private double[] heat, fleck, jit, vein, FL, HV;
         private byte[] ph, TW;
         private Particles ps, ash;
         private Lights lights;
@@ -100,23 +100,23 @@ namespace PixelFx.Effects
             DIM = Sim.SMOKE_RAMP[3];
             A = inField(seed);
             (B, box, boy) = outField(seed + 1);
-            heat = new float[W * H];
+            heat = new double[W * H];
             ph = new byte[W * H];
-            fleck = new float[W * H];
-            jit = new float[W * H];
-            vein = new float[W * H];
+            fleck = new double[W * H];
+            jit = new double[W * H];
+            vein = new double[W * H];
             for (int i = 0; i < W * H; i++)
             {
                 int x = i % W, y = i / W;
-                heat[i] = (float)(0.5 + 0.5 * noise2(x / 13.0, y / 13.0, seed + 41));
+                heat[i] = (0.5 + 0.5 * noise2(x / 13.0, y / 13.0, seed + 41));
                 ph[i] = (byte)Math.Min(63, (int)Math.Floor((0.5 + 0.5 * noise2(x / 23.0, y / 23.0, seed + 43)) * 64));
-                fleck[i] = rand(x, y, seed + 45) < 0.04 ? (float)(9 + 22 * rand(x, y, seed + 47)) : 0f;
-                jit[i] = (float)((rand(x, y, seed + 49) - 0.5) * 1.5);
+                fleck[i] = rand(x, y, seed + 45) < 0.04 ? (9 + 22 * rand(x, y, seed + 47)) : 0;
+                jit[i] = ((rand(x, y, seed + 49) - 0.5) * 1.5);
                 double rx = x * 0.8 + y * 0.6, ry = y * 0.8 - x * 0.6;
-                vein[i] = (float)Math.Min(Math.Abs(noise2(rx / 11, ry / 9, seed + 61)), Math.Abs(noise2(ry / 5.5, rx / 5, seed + 63)) * 1.5);
+                vein[i] = Math.Min(Math.Abs(noise2(rx / 11, ry / 9, seed + 61)), Math.Abs(noise2(ry / 5.5, rx / 5, seed + 63)) * 1.5);
             }
-            FL = new float[64];
-            HV = new float[64];
+            FL = new double[64];
+            HV = new double[64];
             TW = new byte[64];
             ps = new Particles(new ParticlesOpts { rng = R, sparks = new[] { F[7], F[6], F[4], F[2] } });
             ash = new Particles(new ParticlesOpts { rng = R, sparks = ASH });
@@ -246,8 +246,8 @@ namespace PixelFx.Effects
                 for (int j = 0; j < 64; j++)
                 {
                     double q = j / 63.0;
-                    FL[j] = (float)(0.75 + 0.25 * sin(t * 7 + q * 9));
-                    HV[j] = (float)(0.3 * sin(t * 5.5 + q * 11));
+                    FL[j] = (0.75 + 0.25 * sin(t * 7 + q * 9));
+                    HV[j] = (0.3 * sin(t * 5.5 + q * 11));
                     TW[j] = (byte)(sin(t * 13 + q * 40) > -0.5 ? 1 : 0);
                 }
                 var px = TransitionsLib.pixels(p0);

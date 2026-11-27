@@ -108,24 +108,37 @@ namespace PixelFx.Effects
         // ---- inking. Pixels are gathered in a grid at a level (higher wins), then drawn once each, so a fork's
         // halo never covers the trunk's body and overlapping passes cost nothing extra.
         private const int N = 1024, HALF = 512;
-        private static readonly byte[] GRID = new byte[N * N];
-        private static readonly List<int> HIT = new List<int>();
+        private sealed class StrokeBuffer
+        {
+            public readonly byte[] grid = new byte[N * N];
+            public readonly List<int> hits = new List<int>();
+        }
 
-        private static void mark(double x, double y, int lvl)
+        [ThreadStatic] private static StrokeBuffer strokeBuffer;
+
+        private static StrokeBuffer beginStroke()
+        {
+            var buffer = strokeBuffer ??= new StrokeBuffer();
+            foreach (var i in buffer.hits) buffer.grid[i] = 0;
+            buffer.hits.Clear();
+            return buffer;
+        }
+
+        private static void mark(StrokeBuffer buffer, double x, double y, int lvl)
         {
             double X = Math.Floor(x) + HALF, Y = Math.Floor(y) + HALF;
             if (!(X >= 0 && Y >= 0 && X < N && Y < N)) return;
             var i = (int)Y * N + (int)X;
-            var v = GRID[i];
-            if (v == 0) HIT.Add(i);
-            if (lvl > v) GRID[i] = (byte)lvl;
+            var v = buffer.grid[i];
+            if (v == 0) buffer.hits.Add(i);
+            if (lvl > v) buffer.grid[i] = (byte)lvl;
         }
 
-        private static void stamp(double x, double y, double r, int lvl)
+        private static void stamp(StrokeBuffer buffer, double x, double y, double r, int lvl)
         {
             if (r <= 0.5)
             {
-                mark(round(x), round(y), lvl);
+                mark(buffer, round(x), round(y), lvl);
                 return;
             }
             var r2 = r * r;
@@ -135,24 +148,24 @@ namespace PixelFx.Effects
                 for (var px = Math.Floor(x - r); px <= Math.Ceiling(x + r); px++)
                 {
                     var dx = px + 0.5 - x;
-                    if (dx * dx + dy * dy <= r2) mark(px, py, lvl);
+                    if (dx * dx + dy * dy <= r2) mark(buffer, px, py, lvl);
                 }
             }
         }
 
         // Draw what was gathered: level n in cols[n - 1] at alpha alphas[n - 1] (dithered below 1).
-        private static void flush(Painter p, int[] cols, double[] alphas)
+        private static void flush(StrokeBuffer buffer, Painter p, int[] cols, double[] alphas)
         {
-            foreach (var i in HIT)
+            foreach (var i in buffer.hits)
             {
-                var v = GRID[i];
-                GRID[i] = 0;
+                var v = buffer.grid[i];
+                buffer.grid[i] = 0;
                 int x = (i % N) - HALF, y = (i / N) - HALF;
                 var a = alphas != null ? alphas[v - 1] : 1;
                 if (a >= 1) p.px(x, y, cols[v - 1]);
                 else if (a > 0) p.dot(x, y, cols[v - 1], a);
             }
-            HIT.Clear();
+            buffer.hits.Clear();
         }
 
         private static void walk(List<double[]> pts, Action<double, double, int> fn)
@@ -176,6 +189,7 @@ namespace PixelFx.Effects
         {
             o ??= NoStroke;
             if (k <= 0.02) return;
+            var buffer = beginStroke();
             var lk = o.light ?? 0.5;
             foreach (var q in b.paths)
             {
@@ -185,19 +199,19 @@ namespace PixelFx.Effects
                 var pts = o.upTo.HasValue && trunk ? q.pts.GetRange(0, (int)Math.Min(q.pts.Count, Math.Max(2, Math.Ceiling(q.pts.Count * o.upTo.Value)))) : q.pts;
                 walk(pts, (x, y, _) =>
                 {
-                    stamp(x, y, rh, 1);
-                    stamp(x, y, rb, trunk ? 3 : 2);
+                    stamp(buffer, x, y, rh, 1);
+                    stamp(buffer, x, y, rb, trunk ? 3 : 2);
                     if (trunk && k > 0.3)
                     {
-                        if (o.core != 0) stamp(x, y, o.core, 4);
-                        else mark(x, y, 4);
+                        if (o.core != 0) stamp(buffer, x, y, o.core, 4);
+                        else mark(buffer, x, y, 4);
                     }
                 });
                 for (var i = 0; i < pts.Count - 1; i += 3)
                     if (!o.minY.HasValue || pts[i][1] > o.minY.Value) p.glow(pts[i][0], pts[i][1], (trunk ? 14 : 7) * s, C[4], lk * k * q.w);
             }
             var a = o.a ?? 1;
-            flush(p, o.hero ? new[] { C[3], C[6], C[7], C[7] } : new[] { C[2], C[4], C[5], C[7] }, new[] { a, a, a, a });
+            flush(buffer, p, o.hero ? new[] { C[3], C[6], C[7], C[7] } : new[] { C[2], C[4], C[5], C[7] }, new[] { a, a, a, a });
         }
 
         private static readonly double[][] CROSS = { new double[] { 1, 0 }, new double[] { -1, 0 }, new double[] { 0, 1 }, new double[] { 0, -1 } };
@@ -209,23 +223,24 @@ namespace PixelFx.Effects
         public static void crackle(Painter p, Bolt b, double k, IReadOnlyList<int> C, double glowK = 0.5, double a = 1)
         {
             if (k <= 0.02) return;
+            var buffer = beginStroke();
             foreach (var q in b.paths)
             {
                 var thick = q.w >= 1;
                 walk(q.pts, (x, y, _) =>
                 {
                     if (k > 0.45 && thick)
-                        foreach (var dd in CROSS) mark(x + dd[0] * 1.5, y + dd[1] * 1.5, 1);
+                        foreach (var dd in CROSS) mark(buffer, x + dd[0] * 1.5, y + dd[1] * 1.5, 1);
                     if (k > 0.25 && (thick || q.w > 0.4))
                     {
-                        mark(x + 1, y, 2);
-                        mark(x, y + 1, 2);
+                        mark(buffer, x + 1, y, 2);
+                        mark(buffer, x, y + 1, 2);
                     }
-                    mark(x, y, thick && k > 0.3 ? 4 : 3);
+                    mark(buffer, x, y, thick && k > 0.3 ? 4 : 3);
                 });
                 for (var i = 0; i < q.pts.Count - 1; i += 3) p.glow(q.pts[i][0], q.pts[i][1], (thick ? 9 : 5) * (0.5 + k * 0.5), C[4], glowK * k * q.w);
             }
-            flush(p, new[] { C[3], C[5], C[5], C[7] }, new[] { Math.Min(1, (k - 0.45) * 1.6) * a, a, a, a });
+            flush(buffer, p, new[] { C[3], C[5], C[5], C[7] }, new[] { Math.Min(1, (k - 0.45) * 1.6) * a, a, a, a });
         }
 
         /// <summary>A bolt's trunk as a 1 px line in one color (leaders, afterimages, cooling channels).</summary>

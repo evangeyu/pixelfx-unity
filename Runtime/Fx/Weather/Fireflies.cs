@@ -84,7 +84,7 @@ namespace PixelFx.Effects
             {
                 var k = (y + 170) / 180;
                 var c = mix(G[0], G[1], k);
-                var a = (float)(0.48 + 0.14 * k);
+                var a = (0.48 + 0.14 * k);
                 for (var i = 0; i < R.w; i++)
                 {
                     R.c[i] = c;

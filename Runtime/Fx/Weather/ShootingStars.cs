@@ -73,11 +73,11 @@ namespace PixelFx.Effects
                     if (d >= 1) continue;
                     var k = (1 - d) * (1 - d);
                     R.l[i] = K[2];
-                    R.k[i] = (float)(0.1 * k);
+                    R.k[i] = (0.1 * k);
                     if (rand(i, Math.Floor(y), S, 5) < 0.05 * k)
                     {
                         R.c[i] = K[2];
-                        R.a[i] = 0.7f;
+                        R.a[i] = 0.7;
                     }
                 }
             });

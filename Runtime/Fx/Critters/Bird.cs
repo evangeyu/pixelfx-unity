@@ -31,7 +31,7 @@ namespace PixelFx.Effects
 
         private const double D = 2.4, GLIDE = 1.5;
         private const int FLAPS = 4;
-        private static readonly CritterGrid GRID = new CritterGrid(-26, -26, 52, 46);
+        [ThreadStatic] private static CritterGrid grid;
         private static readonly int BEAK = hex("#f0b030"), BEAKD = hex("#a86a18");
 
         private static readonly double[][] POSE_UP = { new double[] { 0, 0 }, new double[] { -1, -8 }, new double[] { -5, -15 }, new double[] { -8, -13.5 }, new double[] { -10.5, -10.5 }, new double[] { -11, -7 }, new double[] { -9, -3 }, new double[] { -6, 1 } };
@@ -138,14 +138,14 @@ namespace PixelFx.Effects
             var Br = fit(o.colors("breast"), 4);
             var w = wing(t);
             double y = lift(t);
-            var g = GRID;
+            var g = (grid ??= new CritterGrid(-26, -26, 52, 46));
             if (w.down && w.u > 0.1)
             {
                 double s = t - 0.05;
                 var ws = wing(s);
                 g.clear();
                 g.poly(wingPts(ws.pts, false), C[6]);
-                Array.Fill(g.a, 0.42f);
+                Array.Fill(g.a, 0.42);
                 g.draw(p, 1, 0, round(lift(s)));
             }
             bird(g, C, Br, t, w.pts);

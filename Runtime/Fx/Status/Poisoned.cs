@@ -64,8 +64,8 @@ namespace PixelFx.Effects
             public List<(int x, int y)> sweat;
         }
 
-        private static readonly ConditionalWeakTable<Mask, Dictionary<(double seed, bool trace), BodyCache>> BODIES =
-            new ConditionalWeakTable<Mask, Dictionary<(double seed, bool trace), BodyCache>>();
+        [ThreadStatic] private static ConditionalWeakTable<Mask, Dictionary<(double seed, bool trace), BodyCache>> _BODIES;
+        private static ConditionalWeakTable<Mask, Dictionary<(double seed, bool trace), BodyCache>> BODIES => _BODIES ??= new ConditionalWeakTable<Mask, Dictionary<(double seed, bool trace), BodyCache>>();
 
         private static BodyCache body(Actor a, double seed)
         {

@@ -57,7 +57,7 @@ namespace PixelFx
     {
         // 4x4 ordered (Bayer) thresholds: a pixel at alpha a is drawn when a is above its cell's threshold.
         public static readonly double[] BAYER = MakeBayer();
-        private static readonly ShadeOut OUT = new ShadeOut();
+        private ShadeOut shadeOut;
         private static readonly SpriteOpts NoSpriteOpts = new SpriteOpts();
         private static readonly TextOpts NoTextOpts = new TextOpts();
 
@@ -241,7 +241,7 @@ namespace PixelFx
         public void shade(double x0, double y0, double x1, double y1, Shader fn)
         {
             if (!box(x0, y0, x1, y1, out var sx0, out var sx1, out var sy0, out var sy1)) return;
-            var o = OUT;
+            var o = shadeOut ??= new ShadeOut();
             for (var sy = sy0; sy <= sy1; sy++)
                 for (var sx = sx0; sx <= sx1; sx++)
                 {

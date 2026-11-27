@@ -39,10 +39,10 @@ namespace PixelFx.Effects
 
     public sealed class FieldData
     {
-        public float[] f, g, ny;
+        public double[] f, g, ny;
         public double lo, hi;
         public uint[] order;
-        public float[] sorted;
+        public double[] sorted;
 
         public int below(double v)
         {
@@ -245,15 +245,15 @@ namespace PixelFx.Effects
 
         public static FieldData field(Func<double, double, double> fn, double gmin = 0.45, double gmax = 3)
         {
-            var f = new float[W * H];
-            var g = new float[W * H];
-            var ny = new float[W * H];
+            var f = new double[W * H];
+            var g = new double[W * H];
+            var ny = new double[W * H];
             double lo = double.PositiveInfinity, hi = double.NegativeInfinity;
             for (int y = 0; y < H; y++)
                 for (int x = 0; x < W; x++)
                 {
                     double v = fn(x + 0.5, y + 0.5);
-                    f[y * W + x] = (float)v;
+                    f[y * W + x] = v;
                     if (v < lo) lo = v;
                     if (v > hi) hi = v;
                 }
@@ -264,8 +264,8 @@ namespace PixelFx.Effects
                     double gx = ((double)f[y * W + xb] - f[y * W + xa]) / (xb - xa);
                     double gy = ((double)f[yb * W + x] - f[ya * W + x]) / (yb - ya);
                     double L = hypot(gx, gy);
-                    g[y * W + x] = (float)(1 / clamp(L, gmin, gmax));
-                    ny[y * W + x] = L > 1e-6 ? (float)(gy / L) : 0f;
+                    g[y * W + x] = (1 / clamp(L, gmin, gmax));
+                    ny[y * W + x] = L > 1e-6 ? (gy / L) : 0;
                 }
             var order = new uint[W * H];
             for (uint i = 0; i < order.Length; i++) order[i] = i;
@@ -274,7 +274,7 @@ namespace PixelFx.Effects
                 int cmp = f[a].CompareTo(f[b]);
                 return cmp != 0 ? cmp : a.CompareTo(b);
             });
-            var sorted = new float[order.Length];
+            var sorted = new double[order.Length];
             for (int i = 0; i < order.Length; i++) sorted[i] = f[order[i]];
             return new FieldData { f = f, g = g, ny = ny, lo = lo, hi = hi, order = order, sorted = sorted };
         }

@@ -85,8 +85,8 @@ namespace PixelFx.Effects
             public Scorch[][] scorch;
         }
 
-        private static readonly ConditionalWeakTable<Mask, Dictionary<(double seed, bool trace), SpotCache>> SPOTS =
-            new ConditionalWeakTable<Mask, Dictionary<(double seed, bool trace), SpotCache>>();
+        [ThreadStatic] private static ConditionalWeakTable<Mask, Dictionary<(double seed, bool trace), SpotCache>> _SPOTS;
+        private static ConditionalWeakTable<Mask, Dictionary<(double seed, bool trace), SpotCache>> SPOTS => _SPOTS ??= new ConditionalWeakTable<Mask, Dictionary<(double seed, bool trace), SpotCache>>();
 
         private static SpotCache spots(Actor a, double seed)
         {

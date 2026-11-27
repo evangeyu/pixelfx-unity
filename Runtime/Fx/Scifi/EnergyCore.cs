@@ -76,7 +76,8 @@ namespace PixelFx.Effects
             public Ghosts g;
         }
 
-        private static readonly Dictionary<string, SetupCache> cache = new Dictionary<string, SetupCache>();
+        [ThreadStatic] private static Dictionary<string, SetupCache> _cache;
+        private static Dictionary<string, SetupCache> cache => _cache ??= new Dictionary<string, SetupCache>();
 
         private static double env(double a) => a < 0.03 ? a / 0.03 : Math.Exp(-(a - 0.03) / 0.12);
 

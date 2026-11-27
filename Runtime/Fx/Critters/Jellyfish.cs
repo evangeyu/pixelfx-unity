@@ -32,8 +32,8 @@ namespace PixelFx.Effects
         public override Meta meta => META;
 
         private const double D = 3.2, BEAT = D / 2, W0 = 32, H0 = 18;
-        private static readonly CritterGrid GRID = new CritterGrid(-22, -28, 44, 36);
-        private static readonly CritterGrid ARMS = new CritterGrid(-40, -40, 80, 100);
+        [ThreadStatic] private static CritterGrid grid;
+        [ThreadStatic] private static CritterGrid arms;
         private static readonly double[] ARM_QS = { -0.32, -0.1, 0.12, 0.3 };
 
         private struct Bell { public double x, y, c, W, H; }
@@ -68,7 +68,7 @@ namespace PixelFx.Effects
 
         private static void drawBell(Painter p, int[] C, int[] G, Bell B, double t)
         {
-            var g = GRID.clear();
+            var g = (grid ??= new CritterGrid(-22, -28, 44, 36)).clear();
             int bx = (int)round(B.x), by = (int)round(B.y);
             bool inside(double x, double y)
             {
@@ -100,7 +100,7 @@ namespace PixelFx.Effects
                 if (d == 1) { col = dx < 0 && v > 0.25 ? C[6] : C[5]; al = 0.92; }
                 double gx = X - lx, gy = Y - ly;
                 if (d == 2 && dx < -1 && v > 0.45 && gx * gx + gy * gy < 26) { col = C[7]; al = 1; }
-                g.a[i] = (float)al;
+                g.a[i] = al;
                 return col;
             });
             foreach (double s in new[] { -0.62, 0.62 })
@@ -170,7 +170,7 @@ namespace PixelFx.Effects
 
         private static void drawArms(Painter p, int[] C, List<(bool back, List<(double x, double y)> pts)> list, bool back)
         {
-            var g = ARMS.clear();
+            var g = (arms ??= new CritterGrid(-40, -40, 80, 100)).clear();
             double a = back ? 0.6 : 0.88;
             foreach (var arm in list)
             {

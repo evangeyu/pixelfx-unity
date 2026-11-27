@@ -1,5 +1,5 @@
 // The C# twins of pixelfx's tools for a Unity project: check (tools/check.mjs) and render (tools/render.mjs contact
-// sheets), over the effects in FxRegistry. Menus belong to the project using the package; these are what they call.
+// sheets), over the effects in FxRegistry. The Tools/PixelFx menus (Menus.cs) call them.
 using System;
 using System.Collections.Generic;
 using System.IO;

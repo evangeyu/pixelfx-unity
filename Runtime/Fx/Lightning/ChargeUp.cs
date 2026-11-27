@@ -58,7 +58,8 @@ namespace PixelFx.Effects
         private static readonly double[] BK = { 1, 0.7, 0.95, 0.5, 0.8, 0.35 };
         private static readonly int ASH = hex("#5b5566");
         private static readonly double[] TWIN = { 0, Math.PI };
-        private static readonly ConditionalWeakTable<Mask, List<double[]>> edges = new ConditionalWeakTable<Mask, List<double[]>>();
+        [ThreadStatic] private static ConditionalWeakTable<Mask, List<double[]>> _edges;
+        private static ConditionalWeakTable<Mask, List<double[]>> edges => _edges ??= new ConditionalWeakTable<Mask, List<double[]>>();
 
         // the silhouette's edge pixels (their top-left corners), in local space
         private static List<double[]> edgeOf(Actor A)

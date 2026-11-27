@@ -2,7 +2,8 @@
     "name": "PixelFx.Editor",
     "rootNamespace": "PixelFx.Editor",
     "references": [
-        "PixelFx.Runtime"
+        "PixelFx.Runtime",
+        "Unity.2D.Sprite.Editor"
     ],
     "includePlatforms": [
         "Editor"

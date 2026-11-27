@@ -66,7 +66,8 @@ namespace PixelFx.Effects
         }
 
         // where each falling sparkle meets the character or the floor (cached per seed and character)
-        private static readonly Dictionary<string, List<Landing>> LANDS = new Dictionary<string, List<Landing>>();
+        [ThreadStatic] private static Dictionary<string, List<Landing>> _LANDS;
+        private static Dictionary<string, List<Landing>> LANDS => _LANDS ??= new Dictionary<string, List<Landing>>();
         private static List<Landing> landings(Opts o, Shape S)
         {
             var key = $"{o.num("seed")}:{S.x}:{S.y}:{Rng.traceOn}";

@@ -47,7 +47,7 @@ namespace PixelFx.Effects
         private Feathers feathers;
         private Shaft[] shafts;
         private Mote[] motes;
-        private float[] row;
+        private double[] row;
         private byte[] core;
         private double t;
         private bool hit, shut, glinted;
@@ -86,7 +86,7 @@ namespace PixelFx.Effects
                     a = R.range(-0.4, 0.4), len = R.range(7, 9), wid = R.range(1.9, 2.3), life = R.range(1.4, 1.7),
                     sink = R.range(26, 36), back = i % 3 == 0, delay = HIT + 0.1 + i * 0.16 + R.range(0, 0.08),
                 });
-            row = new float[192];
+            row = new double[192];
             core = new byte[192];
             t = 0;
             hit = false;
@@ -153,7 +153,7 @@ namespace PixelFx.Effects
                         double v = (x + 0.5 - xc) / hw;
                         var i = x + 96;
                         if (i < 0 || i >= 192 || Math.Abs(v) >= 1) continue;
-                        row[i] = (float)(row[i] + I0 * pow(1 - v * v, 1.3));
+                        row[i] = (row[i] + I0 * pow(1 - v * v, 1.3));
                         any = true;
                     }
                     var ci = roundi(xc - 0.5) + 96;

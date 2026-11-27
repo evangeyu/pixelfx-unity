@@ -37,8 +37,12 @@ namespace PixelFx.Effects
         private const double D = 12;
         private const int W = 320, H = 180;
         private static readonly double[] BAY = MakeBay();
-        // Float32Arrays in JS
-        private static readonly float[] I = new float[W * H], HV = new float[W * H], BL = new float[W * H], TMP = new float[W * H];
+        private sealed class RenderBuffers
+        {
+            public readonly double[] I = new double[W * H], HV = new double[W * H], BL = new double[W * H], TMP = new double[W * H];
+        }
+
+        [ThreadStatic] private static RenderBuffers renderBuffers;
 
         private static double[] MakeBay()
         {
@@ -50,22 +54,23 @@ namespace PixelFx.Effects
 
         // a curtain's light from its hem (v = 0) up its rays (v = 1): a bright hem, a body that holds, rays fading up
         // into the dark. Tabled in steps of 1/200. Below the hem there's only a skirt of glow a few pixels deep.
-        private static readonly float[] PROF = MakeProf();
+        private static readonly double[] PROF = MakeProf();
 
-        private static float[] MakeProf()
+        private static double[] MakeProf()
         {
-            var o = new float[201];
+            var o = new double[201];
             for (var i = 0; i < 201; i++)
             {
                 var v = i / 200.0;
-                o[i] = (float)(v < 0.035 ? 2.6 : v < 0.22 ? 1.15 - v : pow(1 - v, 1.5) * 0.9);
+                o[i] = (v < 0.035 ? 2.6 : v < 0.22 ? 1.15 - v : pow(1 - v, 1.5) * 0.9);
             }
             return o;
         }
 
         // a soft bloom of the light: a box blur of radius r, across then down, by running sums
-        private static void blur(float[] src, float[] dst, int r)
+        private static void blur(double[] src, double[] dst, int r)
         {
+            var buffers = renderBuffers ??= new RenderBuffers();
             var n = 2 * r + 1;
             for (var y = 0; y < H; y++)
             {
@@ -75,7 +80,7 @@ namespace PixelFx.Effects
                 {
                     if (x + r < W) acc += src[o + Math.Min(W - 1, x + r)];
                     if (x - r - 1 >= 0) acc -= src[o + x - r - 1];
-                    if (x >= 0 && x < W) TMP[o + x] = (float)(acc / n);
+                    if (x >= 0 && x < W) buffers.TMP[o + x] = (acc / n);
                 }
             }
             for (var x = 0; x < W; x++)
@@ -83,9 +88,9 @@ namespace PixelFx.Effects
                 double acc = 0;
                 for (var y = -r; y < H + r; y++)
                 {
-                    if (y + r < H) acc += TMP[Math.Min(H - 1, y + r) * W + x];
-                    if (y - r - 1 >= 0) acc -= TMP[(y - r - 1) * W + x];
-                    if (y >= 0 && y < H) dst[y * W + x] = (float)(acc / n);
+                    if (y + r < H) acc += buffers.TMP[Math.Min(H - 1, y + r) * W + x];
+                    if (y - r - 1 >= 0) acc -= buffers.TMP[(y - r - 1) * W + x];
+                    if (y >= 0 && y < H) dst[y * W + x] = (acc / n);
                 }
             }
         }
@@ -113,18 +118,19 @@ namespace PixelFx.Effects
 
         public override void draw(Painter p, double t, Opts o)
         {
+            var buffers = renderBuffers ??= new RenderBuffers();
             var q = clip(p, META);
             var B = box(META);
             var S = o.num("seed");
             int[] G = fit(o.colors("palette"), 7), U = fit(o.colors("upper"), 7);
             stars(q, t, S, G, U);
-            Array.Clear(I, 0, I.Length);
-            Array.Clear(HV, 0, HV.Length);
+            Array.Clear(buffers.I, 0, buffers.I.Length);
+            Array.Clear(buffers.HV, 0, buffers.HV.Length);
             var F = field(S * 5 + 1, 256, 128, new[] { 8, 16, 32 });
             var breath = 0.75 + 0.25 * sin(cyc(t, 1, -1.2));
             var rays = new List<Ray>();
             for (var n = 0; n < CURTAINS.Length; n++) curtain(CURTAINS[n], n, t, F, breath, rays);
-            blur(I, BL, 5);
+            blur(buffers.I, buffers.BL, 5);
             // shade: hue by height (green at the hem, violet up the rays), brightness by intensity in posterized steps.
             // Faint light is only light, so the stars shine through it; the bright parts get crisp color too.
             var GM = new int[G.Length];
@@ -135,25 +141,25 @@ namespace PixelFx.Effects
                 for (var xi = 0; xi < W; xi++)
                 {
                     var i = bse + xi;
-                    double raw = I[i], bl = BL[i];
+                    double raw = buffers.I[i], bl = buffers.BL[i];
                     var k = bl > 0.015 ? Math.Min(0.4, bl * 0.6) : 0;
                     if (raw >= 0.03)
                     {
-                        double e = (raw * 1.5) / (1 + raw * 1.5), v = HV[i] / raw, th = e > 0.45 ? BAY[by | (xi & 3)] * 0.06 : 0;
+                        double e = (raw * 1.5) / (1 + raw * 1.5), v = buffers.HV[i] / raw, th = e > 0.45 ? BAY[by | (xi & 3)] * 0.06 : 0;
                         var lv = e > 0.86 + th ? 6 : e > 0.72 + th ? 5 : e > 0.56 + th ? 4 : e > 0.4 + th ? 3 : e > 0.24 ? 2 : 1;
                         if (v > 0.35) lv = Math.Min(lv, 5);
                         var c = v < 0.3 ? G[lv] : v < 0.5 ? GM[lv] : U[lv];
                         if (lv >= 3)
                         {
                             R.c[xi] = c;
-                            R.a[xi] = (float)clamp((e - 0.3) * 2.2);
+                            R.a[xi] = clamp((e - 0.3) * 2.2);
                             R.b[xi] = (byte)(lv < 5 ? 1 : 0);
                         }
                         R.l[xi] = lv >= 3 ? (v < 0.4 ? G[4] : U[4]) : c == G[lv] ? G[4] : c == U[lv] ? U[4] : GM[4];
                         k += e * (lv >= 3 ? 0.28 : 0.72);
                     }
                     else R.l[xi] = G[4];
-                    R.k[xi] = (float)k;
+                    R.k[xi] = k;
                 }
             });
             // the brightest rays as fine strands of light, fading up into violet
@@ -173,6 +179,7 @@ namespace PixelFx.Effects
         // along the line of sight the light piles up, so folds burn brightest
         private static void curtain(Curtain c, int n, double t, WField F, double breath, List<Ray> rays)
         {
+            var buffers = renderBuffers ??= new RenderBuffers();
             double X0 = -160, Y0 = -180, fast = (256 * 2 * t) / D, slow = (256 * t) / D;
             double p1 = 0, p2 = 0, lastX = -999;
             for (var s = c.s0; s < c.s1; s += 0.5)
@@ -210,13 +217,13 @@ namespace PixelFx.Effects
                     if (pr <= 0) continue;
                     if (xi >= 0)
                     {
-                        I[o] = (float)(I[o] + k0 * pr);
-                        HV[o] = (float)(HV[o] + k0 * pr * hv);
+                        buffers.I[o] = (buffers.I[o] + k0 * pr);
+                        buffers.HV[o] = (buffers.HV[o] + k0 * pr * hv);
                     }
                     if (xi + 1 < W)
                     {
-                        I[o + 1] = (float)(I[o + 1] + k1 * pr);
-                        HV[o + 1] = (float)(HV[o + 1] + k1 * pr * hv);
+                        buffers.I[o + 1] = (buffers.I[o + 1] + k1 * pr);
+                        buffers.HV[o + 1] = (buffers.HV[o + 1] + k1 * pr * hv);
                     }
                 }
             }

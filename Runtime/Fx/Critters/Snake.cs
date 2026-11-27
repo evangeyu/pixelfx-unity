@@ -29,8 +29,8 @@ namespace PixelFx.Effects
         public override Meta meta => META;
 
         private const double D = 2.4, HEAD = 30, LEN = 70, K = TAU / 30, W = (TAU * 2) / D;
-        private static readonly CritterGrid GRID = new CritterGrid(-44, -24, 88, 26);
-        private static readonly CritterSwarm SWARM = new CritterSwarm();
+        [ThreadStatic] private static CritterGrid grid;
+        [ThreadStatic] private static CritterSwarm swarm;
         private static readonly int TONGUE = hex("#e8304a"), DUST = hex("#8a7f92");
 
         private static double lift(double u, double t)
@@ -101,11 +101,11 @@ namespace PixelFx.Effects
                 p.line(tx, ty, tx + L, ty + wig, TONGUE);
                 if (L > 3) { p.px(tx + L + 1, ty + wig - 1, TONGUE); p.px(tx + L + 1, ty + wig + 1, TONGUE); }
             }
-            var g = GRID;
+            var g = (grid ??= new CritterGrid(-44, -24, 88, 26));
             snake(g, C, B, t);
             g.draw(p);
 
-            var sw = SWARM.begin(t);
+            var sw = (swarm ??= new CritterSwarm()).begin(t);
             cycle(t, D, 26, seed * 7 + 1, r => r.range(0.6, 1.1), (age, L, r, _) =>
             {
                 double born = wrap(t - age, D);

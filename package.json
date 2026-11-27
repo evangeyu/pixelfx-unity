@@ -2,11 +2,12 @@
   "name": "com.pixelfx.unity",
   "version": "0.1.0",
   "displayName": "pixelfx for Unity",
-  "description": "C# port of pixelfx (https://github.com/evangeyu/pixelfx-unity): code-drawn pixel art effects, ported frame for frame from the JS original and kept by frozen golden frames.",
+  "description": "C# port of pixelfx (https://github.com/evangeyu/pixelfx-unity): code-drawn pixel art effects, ported line for line from the JS original and kept by frozen golden frames.",
   "unity": "2022.3",
   "license": "MIT",
   "dependencies": {
-    "com.unity.nuget.newtonsoft-json": "3.2.1"
+    "com.unity.nuget.newtonsoft-json": "3.2.1",
+    "com.unity.2d.sprite": "1.0.0"
   },
   "keywords": ["pixel art", "vfx", "effects", "pixelfx"]
 }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -10,16 +11,29 @@ using static PixelFx.Tests.Fixture;
 namespace PixelFx.Tests
 {
     /// <summary>
-    /// Every effect against its frozen golden data (Tests/Golden/fx/&lt;id&gt;.json and .png, written by Golden.freeze): every
-    /// frame of every variant must hash the same, color and light, and draw the same random numbers (count and xor of every
-    /// Rng.next()); the sampled frames of the default variant must equal the PNG pixel for pixel. A difference writes a diff
-    /// image to Temp/pixelfx-golden/. The golden data of the ported effects was frozen from the JS (Tools~/ref.mjs, until M4)
-    /// and is what the C# draws, bit for bit.
+    /// Every effect against its frozen golden data (Tests/Golden/fx/&lt;id&gt;.json and .png, written by Golden.freeze).
+    /// The 16 sampled frames of the default variant are compared with the PNG pixel by pixel: a frame fails when more than
+    /// MAX_FRACTION of the pixels drawn differ (color), or visibly differ (light), and more than ALWAYS_OK pixels; any
+    /// difference writes a diff image to Temp/pixelfx-golden/ and a line to Temp/pixelfx-golden/report.tsv. The hashes of every
+    /// frame of every variant and the random draws (count and xor of every Rng.next()) are compared too: reported, and
+    /// failing only with PFX_GOLDEN_STRICT=1 (exact on the platform the data was frozen on: Linux).
     /// </summary>
+#if PIXELFX_DOTNET_TESTS
+    [Parallelizable(ParallelScope.All)]
+#endif
     public class GoldenTests
     {
+        /// <summary>The share of drawn pixels a sampled frame may change.</summary>
+        public const double MAX_FRACTION = 0.005;
+        /// <summary>Changes this small pass whatever the share (a tiny effect has few pixels).</summary>
+        public const int ALWAYS_OK = 2;
+
         public static string Root => Path.GetFullPath($"{PackageRoot}/Tests/Golden");
         public static string DiffDir => Path.GetFullPath("Temp/pixelfx-golden");
+        public static bool Strict => Environment.GetEnvironmentVariable("PFX_GOLDEN_STRICT") == "1";
+        private static string ReportPath => Path.Combine(DiffDir, "report.tsv");
+        private const string ReportHeader = "id\tcolorFrac\tcolorPx\tcolorDrawn\tlightVisibleFrac\tlightPx\tlightVisible\tmaxDelta\thashFrames\tframes\trngFrames\tfailed\n";
+        private readonly ConcurrentDictionary<string, string> reportRows = new();
 
         public static IEnumerable<string> Ids()
         {
@@ -28,6 +42,23 @@ namespace PixelFx.Tests
             foreach (var f in Directory.GetFiles(root, "*.json", SearchOption.AllDirectories).OrderBy(x => x, StringComparer.Ordinal))
                 yield return f.Substring(root.Length + 1).Replace('\\', '/').Replace(".json", "");
         }
+
+        [OneTimeSetUp]
+        public void StartReport()
+        {
+            Directory.CreateDirectory(DiffDir);
+            File.WriteAllText(ReportPath, ReportHeader);
+            reportRows.Clear();
+        }
+
+        [OneTimeTearDown]
+        public void FinishReport()
+        {
+            File.AppendAllText(ReportPath, string.Concat(reportRows.OrderBy(row => row.Key, StringComparer.Ordinal).Select(row => row.Value + "\n")));
+        }
+
+        public static bool tooFar(Golden.Diff c, Golden.Diff l) =>
+            (c.px > ALWAYS_OK && c.frac > MAX_FRACTION) || (l.visible > ALWAYS_OK && l.visibleFrac > MAX_FRACTION);
 
         [TestCaseSource(nameof(Ids))]
         public void FramesMatchGolden(string id)
@@ -45,6 +76,9 @@ namespace PixelFx.Tests
             var want = (JObject)gold["variants"];
             var names = Golden.VARIANTS.Where(v => Golden.applies(v, meta)).Select(v => v.name).ToList();
             ck.That(names.SequenceEqual(want.Properties().Select(p => p.Name)), $"variants {string.Join(",", names)}, golden has {string.Join(",", want.Properties().Select(p => p.Name))}");
+            int hashFrames = 0, rngFrames = 0, frames = 0;
+            var line = "";
+            var failed = false;
             foreach (var name in names)
             {
                 if (want[name] == null) continue;
@@ -62,51 +96,62 @@ namespace PixelFx.Tests
                     var s = r.frames[i];
                     var w = wf[i];
                     bool okC = s.c == (string)w["c"], okL = s.l == (string)w["l"], okN = s.rn == (long)w["rn"], okX = s.rx == (uint)(long)w["rx"];
-                    if (okC && okL && okN && okX) continue;
+                    frames++;
+                    if (!okC || !okL) hashFrames++;
+                    if (!okN || !okX) rngFrames++;
+                    if (okC && okL && okN && okX || first >= 0) continue;
                     first = i;
                     what = $"{(okC ? "" : " color")}{(okL ? "" : " light")}{(okN ? "" : $" rng count {s.rn} (want {w["rn"]})")}{(okX ? "" : " rng xor")}";
-                    break;
                 }
-                ck.That(first < 0, $"{id} {name}: first difference at frame {first} of {wf.Count}:{what}");
-                if (samples != null) comparePng(id, r, samples, wf, ck);
+                if (first >= 0) TestContext.WriteLine($"{id} {name}: first frame that isn't bit for bit the same: {first} of {wf.Count}:{what}");
+                if (Strict) ck.That(first < 0, $"{id} {name}: first difference at frame {first} of {wf.Count}:{what}");
+                if (samples != null) line = comparePng(id, r, samples, wf, ck, ref failed);
             }
+            reportRows[id] = $"{id}\t{line}\t{hashFrames}\t{frames}\t{rngFrames}\t{(failed ? 1 : 0)}";
             ck.Done();
         }
 
-        private static void comparePng(string id, Golden.Run r, int[] samples, JArray wf, Checks ck)
+        /// <summary>Compares the sampled frames with the golden PNG; returns the worst frame's numbers for the report.</summary>
+        private static string comparePng(string id, Golden.Run r, int[] samples, JArray wf, Checks ck, ref bool failed)
         {
             var path = Golden.pngPath(Root, id);
             if (!File.Exists(path))
             {
                 ck.That(false, $"{id}: golden image missing ({path})");
-                return;
+                failed = true;
+                return "\t\t\t\t\t\t";
             }
             var (pw, ph, px) = Png.decode(File.ReadAllBytes(path));
             if (pw != r.w * samples.Length || ph != r.h * 2)
             {
                 ck.That(false, $"{id}: golden image is {pw}x{ph}, want {r.w * samples.Length}x{r.h * 2} ({samples.Length} frames)");
-                return;
+                failed = true;
+                return "\t\t\t\t\t\t";
             }
             var bad = new List<string>();
             var diff = new List<(int[] gc, int[] gl, int[] nc, int[] nl)>();
+            Golden.Diff wc = default, wl = default;
+            var any = false;
             for (var k = 0; k < samples.Length; k++)
             {
                 var (gc, gl) = Golden.unstrip(px, r.w, r.h, samples.Length, k);
                 var i = samples[k];
                 ck.That(Golden.sha1(gc) == (string)wf[i]["c"] && Golden.sha1(gl) == (string)wf[i]["l"], $"{id}: golden image frame {i} doesn't match the golden hashes");
                 var (nc, nl) = r.kept[i];
-                int dc = 0, dl = 0;
-                for (var j = 0; j < gc.Length; j++)
-                {
-                    if (gc[j] != nc[j]) dc++;
-                    if (gl[j] != nl[j]) dl++;
-                }
-                if (dc + dl > 0) bad.Add($"frame {i}: {dc} color px, {dl} light px");
+                Golden.Diff c = Golden.diff(gc, nc, false), l = Golden.diff(gl, nl, true);
+                if (c.frac > wc.frac || (wc.px == 0 && c.px > 0)) wc = c;
+                if (l.visibleFrac > wl.visibleFrac || (wl.px == 0 && l.px > 0)) wl = l;
+                if (c.px + l.px > 0) any = true;
+                if (tooFar(c, l)) bad.Add($"frame {i}: {c.px} of {c.drawn} color px, {l.visible} of {l.drawn} light px visibly");
                 diff.Add((gc, gl, nc, nl));
             }
-            if (bad.Count == 0) return;
+            var row = $"{wc.frac:0.#####}\t{wc.px}\t{wc.drawn}\t{wl.visibleFrac:0.#####}\t{wl.px}\t{wl.visible}\t{Math.Max(wc.maxDelta, wl.maxDelta)}";
+            if (!any) return row;
             var file = writeDiff(id, r.w, r.h, diff);
-            ck.That(false, $"{id}: differs from the golden image ({string.Join("; ", bad)}); see {file}");
+            if (bad.Count == 0) return row;
+            failed = true;
+            ck.That(false, $"{id}: differs from the golden image past the tolerance ({string.Join("; ", bad)}); see {file}");
+            return row;
         }
 
         /// <summary>
@@ -190,7 +235,7 @@ namespace PixelFx.Tests
             var frozen = new HashSet<string>(Ids());
             var missing = FxRegistry.all.Keys.Where(id => !frozen.Contains(id) || !File.Exists(Golden.pngPath(Root, id))).OrderBy(x => x, StringComparer.Ordinal).ToList();
             var stray = frozen.Where(id => !FxRegistry.has(id)).ToList();
-            Assert.That(missing, Is.Empty, "not frozen yet (Tools/PixelFx/冻结新特效金标准 in hgame, or PFX_FREEZE=missing with the Freeze test)");
+            Assert.That(missing, Is.Empty, "not frozen yet (menu Tools/PixelFx/Freeze New Golden Data, or PFX_FREEZE=missing with the Freeze test)");
             Assert.That(stray, Is.Empty, "golden data without an effect");
         }
 
@@ -198,6 +243,9 @@ namespace PixelFx.Tests
         /// Writes golden data. PFX_FREEZE: "missing" (the default: effects without golden data), "all" (refreeze everything,
         /// on purpose only), or ids and categories separated by commas. PFX_GOLDEN_OUT: another directory to write to.
         /// </summary>
+#if PIXELFX_DOTNET_TESTS
+        [NonParallelizable]
+#endif
         [Test, Explicit]
         public void Freeze()
         {
@@ -205,13 +253,24 @@ namespace PixelFx.Tests
             var outDir = Environment.GetEnvironmentVariable("PFX_GOLDEN_OUT");
             var root = string.IsNullOrEmpty(outDir) ? Root : Path.GetFullPath(outDir);
             var ids = select(spec, root);
-            foreach (var id in ids)
-            {
-                var f = Golden.freeze(id, FxRegistry.all[id]);
-                Golden.write(f, root);
-                TestContext.WriteLine($"{id}: {f.variants} variants, {f.frames} frames");
-            }
+            var lines = new ConcurrentDictionary<string, string>();
+#if PIXELFX_DOTNET_TESTS
+            // effects keep no shared scratch state, so they freeze in parallel (PFX_TEST_WORKERS, like the test run)
+            var w = Environment.GetEnvironmentVariable("PFX_TEST_WORKERS");
+            var opts = new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = int.TryParse(w, out var n) && n > 0 ? n : Environment.ProcessorCount };
+            System.Threading.Tasks.Parallel.ForEach(ids, opts, id => lines[id] = freezeOne(id, root));
+#else
+            foreach (var id in ids) lines[id] = freezeOne(id, root);
+#endif
+            foreach (var id in ids) TestContext.WriteLine(lines[id]);
             TestContext.WriteLine($"froze {ids.Count} effects into {root}");
+        }
+
+        private static string freezeOne(string id, string root)
+        {
+            var f = Golden.freeze(id, FxRegistry.all[id]);
+            Golden.write(f, root);
+            return $"{id}: {f.variants} variants, {f.frames} frames";
         }
 
         internal static List<string> select(string spec, string root)

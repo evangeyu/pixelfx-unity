@@ -56,27 +56,28 @@ namespace PixelFx.Effects
         private sealed class Tab
         {
             public int n;
-            public float[] r, th, ln, nz;
+            public double[] r, th, ln, nz;
         }
 
-        private static Tab TAB;
-        private static Tab tables()
+        private static readonly Lazy<Tab> TAB = new Lazy<Tab>(buildTables);
+        private static Tab tables() => TAB.Value;
+
+        private static Tab buildTables()
         {
-            if (TAB != null) return TAB;
             int n = VR * 2, N = n * n;
-            float[] r = new float[N], th = new float[N], ln = new float[N], nz = new float[N];
+            double[] r = new double[N], th = new double[N], ln = new double[N], nz = new double[N];
             for (var j = 0; j < n; j++)
                 for (var i = 0; i < n; i++)
                 {
                     double x = i - VR + 0.5, y = j - VR + 0.5;
                     int k = j * n + i;
                     double a = Math.Atan2(y, x), d = hypot(x, y), l = log(Math.Max(1, d));
-                    r[k] = (float)d;
-                    th[k] = (float)a;
-                    ln[k] = (float)l;
-                    nz[k] = (float)fbm(cos(a) * 2.5 + l * 2.4, sin(a) * 2.5 + l * 2.4, 17, 3);
+                    r[k] = d;
+                    th[k] = a;
+                    ln[k] = l;
+                    nz[k] = fbm(cos(a) * 2.5 + l * 2.4, sin(a) * 2.5 + l * 2.4, 17, 3);
                 }
-            return TAB = new Tab { n = n, r = r, th = th, ln = ln, nz = nz };
+            return new Tab { n = n, r = r, th = th, ln = ln, nz = nz };
         }
 
         private static void vortex(Painter p, int[] C, double t, double g)

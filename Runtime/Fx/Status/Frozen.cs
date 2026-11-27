@@ -65,8 +65,8 @@ namespace PixelFx.Effects
             public double mx0, my0;
         }
 
-        private static readonly ConditionalWeakTable<Mask, Dictionary<(double seed, bool trace), PlanCache>> PLANS =
-            new ConditionalWeakTable<Mask, Dictionary<(double seed, bool trace), PlanCache>>();
+        [ThreadStatic] private static ConditionalWeakTable<Mask, Dictionary<(double seed, bool trace), PlanCache>> _PLANS;
+        private static ConditionalWeakTable<Mask, Dictionary<(double seed, bool trace), PlanCache>> PLANS => _PLANS ??= new ConditionalWeakTable<Mask, Dictionary<(double seed, bool trace), PlanCache>>();
 
         private static PlanCache plan(Actor a, double seed)
         {
@@ -84,7 +84,7 @@ namespace PixelFx.Effects
             var roots = new List<(int x, int y, int dir)>();
             foreach (var pt in S.side)
                 if (pt.y > H * 0.2 && pt.y < H * 0.85) roots.Add(pt);
-            sort(roots, (_, __) => R.next() - 0.5);
+            shuffle(roots, R);
             int rootLim = Math.Min(6, roots.Count);
             for (var i = 0; i < rootLim; i++)
             {

@@ -57,7 +57,8 @@ namespace PixelFx.Effects
             public int mx, drops, side;
         }
 
-        private static readonly ConditionalWeakTable<Mask, Wound[]> WOUNDS = new ConditionalWeakTable<Mask, Wound[]>();
+        [ThreadStatic] private static ConditionalWeakTable<Mask, Wound[]> _WOUNDS;
+        private static ConditionalWeakTable<Mask, Wound[]> WOUNDS => _WOUNDS ??= new ConditionalWeakTable<Mask, Wound[]>();
 
         private static Wound[] wounds(Actor a)
         {

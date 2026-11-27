@@ -137,7 +137,7 @@ namespace PixelFx.Effects
         private List<Ray> cores;
         private Mote[] motes;
         private Quill[] quills;
-        private float[] profile;
+        private double[] profile;
         private double t;
         private bool poured, flashed, formed, beaten;
 
@@ -192,7 +192,7 @@ namespace PixelFx.Effects
                     gone = new[] { false, false },
                 };
             }
-            profile = new float[121];
+            profile = new double[121];
             t = 0;
             poured = false;
             flashed = false;
@@ -294,7 +294,7 @@ namespace PixelFx.Effects
                     var d = (q - r.o) / r.w;
                     I += r.b * exp(-d * d) * (0.72 + 0.28 * sin(t * r.f + r.ph));
                 }
-                profile[i] = (float)((I * 0.6 + 0.35 * Math.Max(0, 1 - q * q)) * smooth(1.25, 0.7, Math.Abs(q)));
+                profile[i] = ((I * 0.6 + 0.35 * Math.Max(0, 1 - q * q)) * smooth(1.25, 0.7, Math.Abs(q)));
             }
             double front = lerp(TOP, 1, ease.inQuad(seg(t, 0, POUR))), w0 = halfW(0, t) * 1.3;
             p.each(-w0 - 1, TOP, w0 + 1, Math.Min(front, 0.5), (x, y, sx, sy) =>

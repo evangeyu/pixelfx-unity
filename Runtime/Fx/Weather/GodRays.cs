@@ -54,11 +54,10 @@ namespace PixelFx.Effects
             new Shaft { c = 0.23, h = 0.026, k = 0.6, b = 1, sw = 0.005 },
         };
 
-        // a Float32Array in JS
-        private static readonly float[] STR = new float[512];
+        private readonly double[] STR = new double[512];
 
         // light at a point: the shafts it's in, softened at their edges, fading with distance, threaded with strands
-        private static double lightAt(double x, double y, List<Shaft> sh)
+        private double lightAt(double x, double y, List<Shaft> sh)
         {
             double dx = x - SX, dy = y - SY, r = dx * AX + dy * AY, ang = (dx * NX + dy * NY) / r;
             double e = 0;
@@ -83,13 +82,12 @@ namespace PixelFx.Effects
             var L = new int[C.Length];
             for (var i = 0; i < C.Length; i++) L[i] = mix(C[0], C[i], 0.75);
             var n = sh.Count;
-            // Float32Arrays in JS
-            float[] SC = new float[n], SI = new float[n], SK = new float[n];
+            double[] SC = new double[n], SI = new double[n], SK = new double[n];
             for (var j = 0; j < n; j++)
             {
-                SC[j] = (float)sh[j].c;
-                SI[j] = (float)(1 / sh[j].h);
-                SK[j] = (float)sh[j].k;
+                SC[j] = sh[j].c;
+                SI[j] = (1 / sh[j].h);
+                SK[j] = sh[j].k;
             }
             rows(p, META, -170, 9, (y, R) =>
             {
@@ -98,7 +96,7 @@ namespace PixelFx.Effects
                 double r = (-160 + 0.5 - SX) * AX + dy * AY, nn = (-160 + 0.5 - SX) * NX + dy * NY;
                 for (var i = 0; i < R.w; i++)
                 {
-                    R.a[i] = (float)air;
+                    R.a[i] = air;
                     R.b[i] = 1;
                     R.c[i] = C[0];
                 }
@@ -122,9 +120,9 @@ namespace PixelFx.Effects
                     if (e < 0.06) continue;
                     var lv = e > 1.05 ? 6 : e > 0.78 ? 5 : e > 0.52 ? 4 : e > 0.3 ? 3 : 2;
                     R.c[i] = floor ? C[lv] : L[lv];
-                    R.a[i] = (float)(floor ? 0.85 : Math.Min(0.78, 0.12 + e * 0.5));
+                    R.a[i] = (floor ? 0.85 : Math.Min(0.78, 0.12 + e * 0.5));
                     R.l[i] = C[4];
-                    R.k[i] = (float)(e * (floor ? 0.32 : 0.26));
+                    R.k[i] = (e * (floor ? 0.32 : 0.26));
                 }
             });
             // the sun's glare where the beams come in
@@ -142,12 +140,12 @@ namespace PixelFx.Effects
         }
 
         // each shaft breathes and sways on whole cycles; the strands drift slowly across the beams
-        private static List<Shaft> shafts(double t, double S)
+        private List<Shaft> shafts(double t, double S)
         {
             for (var i = 0; i < 512; i++)
             {
                 var a = i / 512.0;
-                STR[i] = (float)(0.5 + 0.5 * sin(a * 190 + sin((TAU * t) / D) * 2 + S) * sin(a * 77 - (TAU * t) / D + S * 2));
+                STR[i] = (0.5 + 0.5 * sin(a * 190 + sin((TAU * t) / D) * 2 + S) * sin(a * 77 - (TAU * t) / D + S * 2));
             }
             var output = new List<Shaft>(SHAFTS.Length);
             for (var i = 0; i < SHAFTS.Length; i++)
@@ -159,7 +157,7 @@ namespace PixelFx.Effects
         }
 
         // dust motes drifting slowly, invisible in the dark, catching the light as they cross a beam
-        private static void motes(Painter q, double t, double S, int[] C, List<Shaft> sh, bool front)
+        private void motes(Painter q, double t, double S, int[] C, List<Shaft> sh, bool front)
         {
             for (var i = front ? 0 : 50; i < (front ? 50 : 160); i++)
             {

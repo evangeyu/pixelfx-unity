@@ -31,7 +31,7 @@ namespace PixelFx.Effects
 
         private const double D = 2.4;
         private const int FLAPS = 6;
-        private static readonly CritterGrid GRID = new CritterGrid(-24, -22, 48, 40);
+        [ThreadStatic] private static CritterGrid grid;
 
         private struct WingFrame { public double arm, al, lift; public double[] f, fl; }
         private static readonly WingFrame[] FRAMES =
@@ -120,12 +120,12 @@ namespace PixelFx.Effects
                 p.dot(x, y, tw > 0.7 ? C[6] : C[5], a);
                 if (tw > 0.5) p.glow(x, y, 3, C[5], 0.2 * a);
             });
-            var g = GRID;
+            var g = (grid ??= new CritterGrid(-24, -22, 48, 40));
             if (fi == 2)
             {
                 bat(g, C, E, FRAMES[1]);
                 g.recolor((_, _, c, _, _) => mix(c, C[4], 0.35));
-                Array.Fill(g.a, 0.35f);
+                Array.Fill(g.a, 0.35);
                 g.draw(p, 1, X, Y - FRAMES[1].lift + F.lift);
             }
             bat(g, C, E, F);

@@ -2,6 +2,7 @@
 // (https://www.spritefusion.com/pixel-art-vfx/movement), MIT License, Copyright (c) 2026 Hugo Duprez.
 // port-of: src/fx/transitions/glitch-wipe.js@f6cfb7df143c02e540d169b564b9bbb0dbd9964d
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using static PixelFx.Px;
 
@@ -23,7 +24,7 @@ namespace PixelFx.Effects
         private const double TICK = 1.0 / 18, IN0 = 0.03, IN1 = 0.78, OUT0 = 0.98, OUT1 = 1.66;
 
         private struct Band { public int i, y, h, dir; public double off, t0, t1, o0, o1; }
-        private static readonly Dictionary<double, List<Band>> cache = new Dictionary<double, List<Band>>();
+        private static readonly ConcurrentDictionary<double, List<Band>> cache = new ConcurrentDictionary<double, List<Band>>();
 
         private static List<Band> bands(double seed)
         {

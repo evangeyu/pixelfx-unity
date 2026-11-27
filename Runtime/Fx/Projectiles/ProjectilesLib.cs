@@ -179,7 +179,7 @@ namespace PixelFx.Effects
                 Y1 = Math.Max(Y1, Math.Ceiling(q.y + q.r));
             }
             int W = (int)(X1 - X0 + 3), H = (int)(Y1 - Y0 + 3);
-            float[] D = new float[W * H], L = new float[W * H], F = new float[W * H];
+            double[] D = new double[W * H], L = new double[W * H], F = new double[W * H];
             X0--;
             Y0--;
             foreach (var q in list)
@@ -195,9 +195,9 @@ namespace PixelFx.Effects
                         // a ball's thickness: flat in the middle, steep at the rim, so every lump keeps its own crown
                         var k = Math.Sqrt(1 - d2) * q.a;
                         var i = (int)((y - Y0) * W + (x - X0));
-                        D[i] = (float)(D[i] + k);
-                        L[i] = (float)(L[i] + k * q.b);
-                        F[i] = (float)(F[i] + k * q.w * (0.5 + 0.5 * clamp(0.5 + dx / r)));
+                        D[i] = (D[i] + k);
+                        L[i] = (L[i] + k * q.b);
+                        F[i] = (F[i] + k * q.w * (0.5 + 0.5 * clamp(0.5 + dx / r)));
                     }
                 }
             }
@@ -222,9 +222,9 @@ namespace PixelFx.Effects
         }
 
         // a box blur of radius r along one axis of a w x h field (step 1 for rows, w for columns)
-        private static float[] blur(float[] src, int w, int h, int step, int r)
+        private static double[] blur(double[] src, int w, int h, int step, int r)
         {
-            var o = new float[src.Length];
+            var o = new double[src.Length];
             int n = step == 1 ? w : h, lines = step == 1 ? h : w;
             var k = 1.0 / (2 * r + 1);
             for (var l = 0; l < lines; l++)
@@ -234,7 +234,7 @@ namespace PixelFx.Effects
                 for (var j = -r; j <= r; j++) acc += j >= 0 && j < n ? src[b0 + j * step] : 0;
                 for (var j = 0; j < n; j++)
                 {
-                    o[b0 + j * step] = (float)(acc * k);
+                    o[b0 + j * step] = (acc * k);
                     int a = j - r, b = j + r + 1;
                     if (a >= 0) acc -= src[b0 + a * step];
                     if (b < n) acc += src[b0 + b * step];

@@ -207,8 +207,7 @@ namespace PixelFx.Effects
             var n = ROWS.Length;
             var mo = pow(cos((Math.PI * t) / D), 2);
             var RAMP = new[] { C[0], C[1], C[2], C[3], C[4], C[5], C[6], V[4], WHITE };
-            // Float32Arrays in JS
-            float[] top = new float[n], bot = new float[n], bulge = new float[n];
+            double[] top = new double[n], bot = new double[n], bulge = new double[n];
             for (var x = B.x0; x < B.x1; x++)
             {
                 var cx = x + 0.5;
@@ -227,8 +226,8 @@ namespace PixelFx.Effects
                     }
                     var y1 = c + bump;
                     top[j] = -999;
-                    bot[j] = (float)y1;
-                    bulge[j] = (float)bump;
+                    bot[j] = y1;
+                    bulge[j] = bump;
                     low = Math.Max(low, y1);
                 }
                 int prev = -1;

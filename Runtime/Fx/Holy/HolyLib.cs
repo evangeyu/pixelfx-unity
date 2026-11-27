@@ -52,7 +52,8 @@ namespace PixelFx.Effects
             public bool at(double px, double py) => inside((int)(Math.Floor(px) - x), (int)(Math.Floor(py) - y));
         }
 
-        private static readonly ConditionalWeakTable<Mask, Shape> SHAPES = new ConditionalWeakTable<Mask, Shape>();
+        [ThreadStatic] private static ConditionalWeakTable<Mask, Shape> _SHAPES;
+        private static ConditionalWeakTable<Mask, Shape> SHAPES => _SHAPES ??= new ConditionalWeakTable<Mask, Shape>();
 
         /// <summary>
         /// The actor's silhouette as local points, cached per mask: edge (its own rim pixels), out_ (the 1 px ring just

@@ -3,6 +3,7 @@
 // (https://www.spritefusion.com/pixel-art-vfx/shield), MIT License, Copyright (c) 2026 Hugo Duprez.
 // port-of: src/fx/scifi/force-field.js@2297fe09c7ab0673a0b21af19301730e2eb85acd
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using static PixelFx.Px;
 using static PixelFx.Effects.ScifiLib;
@@ -84,9 +85,11 @@ namespace PixelFx.Effects
             public bool seam, bevel;
         }
 
-        private static readonly Dictionary<double, (List<ShellPt> near, List<ShellPt> far)> shells = new Dictionary<double, (List<ShellPt>, List<ShellPt>)>();
-        private static readonly Dictionary<string, List<List<double[]>>> crackCache = new Dictionary<string, List<List<double[]>>>();
-        private static readonly Dictionary<string, Ghosts> ghostCache = new Dictionary<string, Ghosts>();
+        private static readonly ConcurrentDictionary<double, (List<ShellPt> near, List<ShellPt> far)> shells = new ConcurrentDictionary<double, (List<ShellPt>, List<ShellPt>)>();
+        [ThreadStatic] private static Dictionary<string, List<List<double[]>>> _crackCache;
+        private static Dictionary<string, List<List<double[]>>> crackCache => _crackCache ??= new Dictionary<string, List<List<double[]>>>();
+        [ThreadStatic] private static Dictionary<string, Ghosts> _ghostCache;
+        private static Dictionary<string, Ghosts> ghostCache => _ghostCache ??= new Dictionary<string, Ghosts>();
 
         private static double atan2(double y, double x)
         {

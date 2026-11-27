@@ -147,7 +147,7 @@ namespace PixelFx.Effects
         private Lights lights;
         private Panes panes;
         private int[] ice;
-        private float[] reach;
+        private double[] reach;
         private List<int> order;
         private readonly List<Feather> feathers = new List<Feather>();
         private Facet[] FACETS;
@@ -188,8 +188,8 @@ namespace PixelFx.Effects
             H = (int)A.h;
             var N = W * H;
             bool on(int x, int y) => x >= 0 && y >= 0 && x < W && y < H && A.mask.data[y * W + x] > 0;
-            var dist = new float[N];
-            for (var i = 0; i < N; i++) dist[i] = float.PositiveInfinity;
+            var dist = new double[N];
+            for (var i = 0; i < N; i++) dist[i] = double.PositiveInfinity;
             ice = new int[N];
             var rim = new byte[N];
             var open = new List<int>();
@@ -204,7 +204,7 @@ namespace PixelFx.Effects
                     if (y == H - 1 || !on(x, y + 1))
                         if (y >= H - 4)
                         {
-                            dist[i] = (float)R.range(0, 1.5);
+                            dist[i] = R.range(0, 1.5);
                             open.Add(i);
                         }
                 }
@@ -228,20 +228,20 @@ namespace PixelFx.Effects
                     var w = (rim[j] != 0 ? 0.55 : 1) * (dd[1] < 0 ? 1 : 1.3) + R.range(0, 1.5);
                     if (dist[i] + w < dist[j])
                     {
-                        dist[j] = (float)(dist[i] + w);
+                        dist[j] = (dist[i] + w);
                         open.Add(j);
                     }
                 }
             }
             double maxD = 0;
             for (var i = 0; i < N; i++)
-                if (dist[i] < float.PositiveInfinity) maxD = Math.Max(maxD, dist[i]);
-            reach = new float[N];
+                if (dist[i] < double.PositiveInfinity) maxD = Math.Max(maxD, dist[i]);
+            reach = new double[N];
             order = new List<int>();
             for (var i = 0; i < N; i++)
-                if (dist[i] < float.PositiveInfinity)
+                if (dist[i] < double.PositiveInfinity)
                 {
-                    reach[i] = (float)(CLIMB[0] + (CLIMB[1] - CLIMB[0]) * pow(dist[i] / maxD, 0.85));
+                    reach[i] = (CLIMB[0] + (CLIMB[1] - CLIMB[0]) * pow(dist[i] / maxD, 0.85));
                     order.Add(i);
                 }
             var rc = reach;

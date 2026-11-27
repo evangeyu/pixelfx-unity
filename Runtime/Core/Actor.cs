@@ -129,15 +129,17 @@ namespace PixelFx
             return data;
         }
 
-        private static Mask _mask1, _mask2;
-        private static int[] _pixels1, _pixels2;
+        private static readonly Lazy<Mask> Mask1 = new Lazy<Mask>(() => maskOf(HERO));
+        private static readonly Lazy<Mask> Mask2 = new Lazy<Mask>(() => maskOf(HERO2));
+        private static readonly Lazy<int[]> Pixels1 = new Lazy<int[]>(() => pixelsOf(HERO, HERO_PAL));
+        private static readonly Lazy<int[]> Pixels2 = new Lazy<int[]>(() => pixelsOf(HERO2, DUMMY_PAL));
 
         /// <summary>The stock actor at scale k (1: 12 x 19 px, 2: 24 x 38 px), feet at (0, 0).</summary>
         public static Actor stockActor(int k = 1)
         {
             k = k == 2 ? 2 : 1;
-            var m = k == 2 ? (_mask2 ??= maskOf(HERO2, 1)) : (_mask1 ??= maskOf(HERO, 1));
-            var px = k == 2 ? (_pixels2 ??= pixelsOf(HERO2, DUMMY_PAL)) : (_pixels1 ??= pixelsOf(HERO, HERO_PAL));
+            var m = k == 2 ? Mask2.Value : Mask1.Value;
+            var px = k == 2 ? Pixels2.Value : Pixels1.Value;
             double x = -Math.Floor(m.w / 2.0), y = -m.h;
             return new Actor
             {

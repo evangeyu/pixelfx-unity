@@ -7,8 +7,7 @@ using NUnit.Framework;
 namespace PixelFx.Tests
 {
     /// <summary>
-    /// Reference data recorded from the JS core (Tests/Fixtures/core.json, written by Tools~/ref.mjs --fixtures until M4;
-    /// frozen since, and partly retired in M5 with the V8-exact math). Golden data for effects and bakes is in Tests/Golden.
+    /// Reference values for the core (Tests/Fixtures/core.json). Golden data for effects and bakes is in Tests/Golden.
     /// Every non-integer number is stored as its exact bytes, <c>{ "$d": "&lt;little-endian hex&gt;" }</c>.
     /// </summary>
     internal static class Fixture
@@ -54,7 +53,7 @@ namespace PixelFx.Tests
         /// <summary>Exactly equal (0 equals -0; NaN equals NaN).</summary>
         public static bool Same(double a, double b) => a == b || (double.IsNaN(a) && double.IsNaN(b));
 
-        /// <summary>Equal but for the last bits: sin/cos/pow come from the C library here and from V8's fdlibm there.</summary>
+        /// <summary>Equal but for the last bits: sin/cos/pow come from the platform's math library.</summary>
         public static bool Ulp(double a, double b) => Same(a, b) || Math.Abs(a - b) <= 4e-16 * Math.Max(1, Math.Abs(b));
 
         public static string Show(double v) => v.ToString("R");

@@ -31,7 +31,7 @@ namespace PixelFx.Effects
         public override Meta meta => META;
 
         private const double D = 3.2;
-        private static readonly CritterSwarm SWARM = new CritterSwarm();
+        [ThreadStatic] private static CritterSwarm swarm;
         private static readonly (double dx, double h, double w, double n)[] TAILS = { (-3.5, 13, 2.5, 3), (3.5, 14, 2.5, 7), (0, 20, 3.2, 11) };
 
         private static (double x, double y, double vx, double vy) at(double t, double hover)
@@ -87,7 +87,7 @@ namespace PixelFx.Effects
             p.px(round(X) + look, round(Y) + 3, C[2]);
             p.px(round(X) - 1 + look, round(Y) + 3, C[2]);
 
-            var sw = SWARM.begin(t);
+            var sw = (swarm ??= new CritterSwarm()).begin(t);
             sw.ps.sparks = new[] { C[6], C[5], C[4], C[3] };
             cycle(t, D, 26, seed * 7 + 2, r => r.range(0.8, 1.6), (age, L, r, _) =>
             {

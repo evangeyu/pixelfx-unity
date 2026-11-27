@@ -1,10 +1,10 @@
-// Bake a pixelfx effect into sprite sheets for hgame: the C# twin of hgame tools/pixelfx/bake.mjs, giving the same json
-// and the same sheet pixels (PNG encoding is the caller's: see Editor/BakeWriter.cs).
+// Bake a pixelfx effect into sprite sheets for hgame: the json and the sheet pixels (PNG encoding is the caller's: see
+// Editor/BakeWriter.cs).
 //
 // Each entry becomes <name>_color (the effect's pixels with straight alpha, normal blending), <name>_light (its glow, rgb
 // = light, alpha 255 where lit, additive blending) and <name>.json. Both sheets share one layout. Frames are trimmed to
 // their content and identical frames are stored once; json.timeline maps every frame to a sprite index (-1 = empty frame).
-// port-of: hgame_proj_cli/tools/pixelfx/bake.mjs (format 1)
+// bake format 1
 using System;
 using System.Collections.Generic;
 using System.Security.Cryptography;
@@ -152,7 +152,7 @@ namespace PixelFx
                                 l[d] = (byte)(lv & 255); l[d + 1] = (byte)((lv >> 8) & 255); l[d + 2] = (byte)((lv >> 16) & 255); l[d + 3] = 255;
                             }
                         }
-                    // the same key as bake.mjs: sha1 of "x0,y0,w,h", then the color and light bytes
+                    // the key: sha1 of "x0,y0,w,h", then the color and light bytes
                     var head = Encoding.UTF8.GetBytes($"{x0},{y0},{sw},{sh}");
                     var all = new byte[head.Length + c.Length + l.Length];
                     Buffer.BlockCopy(head, 0, all, 0, head.Length);

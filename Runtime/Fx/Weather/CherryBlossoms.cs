@@ -3,6 +3,7 @@
 // (https://www.spritefusion.com/pixel-art-vfx/falling-leaves), MIT License, Copyright (c) 2026 Hugo Duprez.
 // port-of: src/fx/weather/cherry-blossoms.js@768097439f72fb08a6a6f969e65761321d9bc763
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using static PixelFx.Px;
 using static PixelFx.Effects.WeatherLib;
@@ -48,7 +49,7 @@ namespace PixelFx.Effects
             {
                 var k = (y + 170) / 180;
                 var c = mix(top, low, k * k);
-                var a = (float)(0.3 + 0.12 * k);
+                var a = (0.3 + 0.12 * k);
                 for (var i = 0; i < R.w; i++)
                 {
                     R.c[i] = c;
@@ -147,7 +148,7 @@ namespace PixelFx.Effects
         }
 
         // petals already fallen, scattered along the floor; they never move, so they're shaded once and replayed
-        private static readonly Dictionary<string, List<double>> SCATTER = new Dictionary<string, List<double>>();
+        private static readonly ConcurrentDictionary<string, List<double>> SCATTER = new ConcurrentDictionary<string, List<double>>();
 
         private static void scatter(Painter q, double S, int[] C)
         {

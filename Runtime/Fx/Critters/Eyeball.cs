@@ -33,8 +33,8 @@ namespace PixelFx.Effects
 
         private const double D = 3.2;
         private const int R = 13;
-        private static readonly CritterGrid GRID = new CritterGrid(-18, -18, 36, 38);
-        private static readonly CritterGrid NERVE = new CritterGrid(-20, -70, 40, 64);
+        [ThreadStatic] private static CritterGrid grid;
+        [ThreadStatic] private static CritterGrid nerve;
         private static readonly int VEIN = hex("#c42a3a"), SHCOL = hex("#0d0a12");
         private static readonly (double t0, double x, double y)[] LOOKS =
         {
@@ -135,7 +135,7 @@ namespace PixelFx.Effects
             var Fl = fit(o.colors("flesh"), 5);
             var I = fit(o.colors("iris"), 5);
             var S = at(t, hover);
-            var ng = NERVE.clear();
+            var ng = (nerve ??= new CritterGrid(-20, -70, 40, 64)).clear();
             for (double s = 0; s <= 20; s += 0.5)
             {
                 var B = at(t - s * 0.035, hover);
@@ -150,7 +150,7 @@ namespace PixelFx.Effects
             }
             ng.outline(Fl[0]);
             ng.draw(p);
-            var g = GRID;
+            var g = (grid ??= new CritterGrid(-18, -18, 36, 38));
             eye(g, C, Fl, I, t, seed);
             g.draw(p, 1, S.x, S.y);
             var (lx, ly) = look(t);

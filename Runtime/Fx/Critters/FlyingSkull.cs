@@ -36,9 +36,9 @@ namespace PixelFx.Effects
         public override Meta meta => META;
 
         private const double D = 2.4;
-        private static readonly CritterGrid GRID = new CritterGrid(-14, -20, 28, 40);
+        [ThreadStatic] private static CritterGrid grid;
         private static readonly int SOCKET = hex("#120a0c");
-        private static readonly CritterSwarm SWARM = new CritterSwarm();
+        [ThreadStatic] private static CritterSwarm swarm;
         private static readonly (int x, int y)[] NOSE = { (-1, 1), (0, 1), (-2, 2), (-1, 2), (0, 2), (1, 2), (-2, 3), (1, 3) };
         private static readonly (int x, int y)[] CRACK = { (4, -16), (4, -15), (5, -14), (5, -13), (4, -12), (5, -11), (6, -10), (6, -9) };
 
@@ -152,7 +152,7 @@ namespace PixelFx.Effects
         {
             double seed = o.num("seed", 1), hover = o.num("hover", 40);
             bool floor = o.flag("floor");
-            var sw = SWARM.begin(t);
+            var sw = (swarm ??= new CritterSwarm()).begin(t);
             sw.ps.sparks = new[] { F[7], F[6], F[4], F[2] };
             if (back)
             {
@@ -217,7 +217,7 @@ namespace PixelFx.Effects
                     if (!f.front) tongue(p, X + f.x, Y + (f.y ?? topY(f.x) + 3), height(f, t, k) * (1 + stretch), f.w * (1 - 0.25 * Math.Abs(lean)), lick(f), t, D, f.n, heat, li);
 
             particles(p, t, o, heat, F, true);
-            var g = GRID;
+            var g = (grid ??= new CritterGrid(-14, -20, 28, 40));
             skull(g, B, F, jaw(t));
             g.draw(p, 1, X, Y);
 

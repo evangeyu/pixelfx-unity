@@ -2,6 +2,7 @@
 // open-source bubbles (https://www.spritefusion.com/pixel-art-vfx/bubbles), MIT License, Copyright (c) 2026 Hugo Duprez.
 // port-of: src/fx/water/waterfall.js@573def3e9b4e153aab3c58e5e931241cb0915f67
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using static PixelFx.Px;
 using static PixelFx.Effects.WaterLib;
@@ -84,21 +85,21 @@ namespace PixelFx.Effects
 
         // the outcrop the river pours from: boulders shaded like the explosion's rocks (a lit top edge, shaded faces, a
         // dark underside, a dark rim), creased where they meet, cracked; dark and glossy where the water runs over them.
-        // Which boulder is frontmost at each pixel of the outcrop, and how much light its face catches there (a
-        // Float32Array in JS), cached per width, height and seed like JS's module-level map.
+        // Which boulder is frontmost at each pixel of the outcrop, and how much light its face catches there,
+        // cached per width, height and seed like JS's module-level map.
         private sealed class RockMap
         {
             public sbyte[] id;
-            public float[] lit;
+            public double[] lit;
         }
 
-        private static readonly Dictionary<(double, double, double), RockMap> ROCKS = new Dictionary<(double, double, double), RockMap>();
+        private static readonly ConcurrentDictionary<(double, double, double), RockMap> ROCKS = new ConcurrentDictionary<(double, double, double), RockMap>();
 
         private static RockMap rockMap(double[][] lumps, int x0, int y0, int w, int hgt, double Lx, double Ly, double Lz, double S)
         {
             var id = new sbyte[w * hgt];
             for (var n = 0; n < id.Length; n++) id[n] = -1;
-            var lit = new float[w * hgt];
+            var lit = new double[w * hgt];
             for (var j = 0; j < hgt; j++)
                 for (var i = 0; i < w; i++)
                 {
@@ -119,7 +120,7 @@ namespace PixelFx.Effects
                         }
                     }
                     id[j * w + i] = (sbyte)best;
-                    lit[j * w + i] = (float)(l + 0.2 * tileNoise(x * 0.32, y * 0.32, 0, 0, S + 70));
+                    lit[j * w + i] = (l + 0.2 * tileNoise(x * 0.32, y * 0.32, 0, 0, S + 70));
                 }
             return new RockMap { id = id, lit = lit };
         }

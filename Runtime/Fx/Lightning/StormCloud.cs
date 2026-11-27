@@ -54,7 +54,12 @@ namespace PixelFx.Effects
         private static readonly double[] BK = { 1, 0.7, 0.3, 0.95, 0.5, 0.75, 0.2 };
         private const double W0 = -84, H0 = TOP - 6;
         private const int GW = 168, GH = (int)(BASE + 8 - H0);
-        private static readonly float[] FIELD = new float[GW * GH], GXF = new float[GW * GH], GYF = new float[GW * GH], LIT = new float[GW * GH];
+        private sealed class RenderBuffers
+        {
+            public readonly double[] FIELD = new double[GW * GH], GXF = new double[GW * GH], GYF = new double[GW * GH], LIT = new double[GW * GH];
+        }
+
+        [ThreadStatic] private static RenderBuffers renderBuffers;
         private static readonly int[] SIDES = { -1, 1 };
 
         private sealed class Billow
@@ -87,10 +92,11 @@ namespace PixelFx.Effects
         // noise; shaded as one mass (a lit top, a cool middle, a dark belly), discharges lighting whole billows from inside
         private static void cloud(Painter p, Billow[] B, double ph, double seed, int[] K, int[] C, List<(int b, double k)> flashes)
         {
-            Array.Clear(FIELD, 0, FIELD.Length);
-            Array.Clear(GXF, 0, GXF.Length);
-            Array.Clear(GYF, 0, GYF.Length);
-            Array.Clear(LIT, 0, LIT.Length);
+            var buffers = renderBuffers ??= new RenderBuffers();
+            Array.Clear(buffers.FIELD, 0, buffers.FIELD.Length);
+            Array.Clear(buffers.GXF, 0, buffers.GXF.Length);
+            Array.Clear(buffers.GYF, 0, buffers.GYF.Length);
+            Array.Clear(buffers.LIT, 0, buffers.LIT.Length);
             for (var i = 0; i < B.Length; i++)
             {
                 var b = B[i];
@@ -102,10 +108,10 @@ namespace PixelFx.Effects
                         if (d2 >= 1) continue;
                         var j = y * GW + x;
                         double u = 1 - d2, c = u * u;
-                        FIELD[j] = (float)(FIELD[j] + c);
-                        GXF[j] = (float)(GXF[j] + (-4 * u * dx) / r2);
-                        GYF[j] = (float)(GYF[j] + (-4 * u * dy) / (r2 * b.sq));
-                        if (k != 0) LIT[j] = (float)(LIT[j] + k * (0.25 + 0.75 * c) * (d2 < 1 ? 1 : 0));
+                        buffers.FIELD[j] = (buffers.FIELD[j] + c);
+                        buffers.GXF[j] = (buffers.GXF[j] + (-4 * u * dx) / r2);
+                        buffers.GYF[j] = (buffers.GYF[j] + (-4 * u * dy) / (r2 * b.sq));
+                        if (k != 0) buffers.LIT[j] = (buffers.LIT[j] + k * (0.25 + 0.75 * c) * (d2 < 1 ? 1 : 0));
                     }
             }
             var ramp = new[] { K[0], K[1], K[2], K[3], K[4], K[5], K[6], C[3], C[4], C[5], C[6] };
@@ -116,19 +122,19 @@ namespace PixelFx.Effects
                 for (var x = 0; x < GW; x++)
                 {
                     var j = y * GW + x;
-                    if (FIELD[j] < TH - 0.06) continue;
+                    if (buffers.FIELD[j] < TH - 0.06) continue;
                     double cx = x + W0 + 0.5, bse = BASE + 1.5 * tileNoise(cx * 0.12 + 9 * ph, 3, 9, 0, seed + 5);
-                    var F = FIELD[j] * (1 - smooth(bse - 3, bse, cy)) + 0.05 * tileNoise(cx * 0.21 + 18 * ph, cy * 0.21, 18, 0, seed);
+                    var F = buffers.FIELD[j] * (1 - smooth(bse - 3, bse, cy)) + 0.05 * tileNoise(cx * 0.21 + 18 * ph, cy * 0.21, 18, 0, seed);
                     if (F < TH) continue;
                     // the field's slope rounds each billow's top; height does the rest: lit above, cool in the middle, dark below
-                    double gl = orOne(hypot(GXF[j], GYF[j])), lam = -(GXF[j] * 0.42 + GYF[j] * 0.9) / gl, edge = Math.Min(1, gl * 5) * (F < TH + 0.08 ? 1 : 0.55);
+                    double gl = orOne(hypot(buffers.GXF[j], buffers.GYF[j])), lam = -(buffers.GXF[j] * 0.42 + buffers.GYF[j] * 0.9) / gl, edge = Math.Min(1, gl * 5) * (F < TH + 0.08 ? 1 : 0.55);
                     var h = 1 - 2 * clamp((cy - TOP) / (BASE - TOP));
                     var i = 2.7 + 2.2 * h + 1.3 * lam * edge + 0.4 * tileNoise(cx * 0.16 + 12 * ph, cy * 0.16, 12, 0, seed + 9);
                     if (F < TH + 0.05 && lam > 0.3 && h > -0.5) i += 1;
                     if (cy > bse - 6) i -= 1;
                     i = clamp(round(i), 0, n - 1);
                     // lit from inside: brightest deep in the billow, breaking up through the cloud's own lumps toward its edges
-                    var L = LIT[j] * (0.7 + 0.6 * tileNoise(cx * 0.2 - 14 * ph, cy * 0.2, 14, 0, seed + 3));
+                    var L = buffers.LIT[j] * (0.7 + 0.6 * tileNoise(cx * 0.2 - 14 * ph, cy * 0.2, 14, 0, seed + 3));
                     if (L > 0.12) i = Math.Min(ramp.Length - 1, i + round(L * 5.5));
                     p.px(cx, cy, ramp[(int)i]);
                 }

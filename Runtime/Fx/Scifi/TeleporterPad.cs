@@ -34,7 +34,8 @@ namespace PixelFx.Effects
         public override Meta meta => META;
 
         private const double D = 2.4, RX = 31, RY = 7, PY = -3, IN = 0.78, HIGH = -84;
-        private static readonly Dictionary<string, Ghosts> cache = new Dictionary<string, Ghosts>();
+        [ThreadStatic] private static Dictionary<string, Ghosts> _cache;
+        private static Dictionary<string, Ghosts> cache => _cache ??= new Dictionary<string, Ghosts>();
 
         private static Ghosts ghosts(double seed, int[] C)
         {

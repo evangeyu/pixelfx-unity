@@ -10,8 +10,8 @@ namespace PixelFx.Tests
 {
     /// <summary>
     /// The baker against its golden bakes (Tests/Golden/bake.json: the json text and the SHA-1 of each sheet's RGBA bytes).
-    /// The ported entries were frozen from hgame's tools/pixelfx/bake.mjs (removed in M4), which the C# baker matched byte
-    /// for byte; entries added since are frozen from the C# baker (the FreezeBakes test).
+    /// The FreezeBakes test writes them. By default only the json's header
+    /// is compared (the pixels are GoldenTests' business); PFX_GOLDEN_STRICT=1 compares the whole json and the sheets.
     /// </summary>
     public class BakeTests
     {
@@ -26,7 +26,7 @@ namespace PixelFx.Tests
             ["plasma_explosion"] = new BakeEntry { id = "explosions/plasma-explosion", name = "plasma_explosion" },
             ["ground_slam"] = new BakeEntry { id = "impacts/ground-slam", name = "ground_slam", end = 1.6 },
             ["heavy_cleave"] = new BakeEntry { id = "melee/heavy-cleave", name = "heavy_cleave", facing = "left" },
-            // new in C# (M4)
+            // new in C#
             ["frost_bolt"] = new BakeEntry { id = "ice/frost-bolt", name = "frost_bolt" },
         };
 
@@ -50,12 +50,25 @@ namespace PixelFx.Tests
             var e = Entries[name];
             var r = Baker.bake(e, FxRegistry.all[e.id]);
             var json = (string)want["json"];
+            if (!GoldenTests.Strict)
+            {
+                // pixels may move a little across platforms: the header must stay, the sprites, timeline and sheets may change
+                JObject a = JObject.Parse(r.json), b = JObject.Parse(json);
+                foreach (var k in new[] { "sprites", "timeline", "sheet" })
+                {
+                    a.Remove(k);
+                    b.Remove(k);
+                }
+                Assert.That(JToken.DeepEquals(a, b), $"bake json header differs:\n--- C#\n{a}\n--- golden\n{b}");
+                Assert.That(r.hasLight, Is.EqualTo(want["light"].Type != JTokenType.Null), "has a light sheet");
+                return;
+            }
             if (r.json != json)
             {
                 var i = 0;
                 while (i < r.json.Length && i < json.Length && r.json[i] == json[i]) i++;
                 string near(string s) => s.Substring(Math.Max(0, i - 60), Math.Min(120, s.Length - Math.Max(0, i - 60)));
-                Assert.Fail($"json differs at char {i}:\n--- C#\n{near(r.json)}\n--- JS\n{near(json)}");
+                Assert.Fail($"json differs at char {i}:\n--- now\n{near(r.json)}\n--- golden\n{near(json)}");
             }
             var size = (JArray)want["colorSize"];
             Assert.That(new[] { r.sheetW, r.sheetH }, Is.EqualTo(new[] { (int)size[0], (int)size[1] }), "sheet size");

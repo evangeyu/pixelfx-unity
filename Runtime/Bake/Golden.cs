@@ -1,9 +1,8 @@
-// Golden data: what every effect draws, frozen, so a change that moves a pixel is caught. It replaces the JS reference
-// (Tools~/ref.mjs, removed in M4) and writes the same file for the same effect: every frame of every variant as the SHA-1 of
-// the color and light buffers and the count and xor of every Rng.next(), the meta and the act timing. Next to it, a PNG
+// Golden data: what every effect draws, frozen, so a change that moves a pixel is caught. For each effect: every frame of
+// every variant as the SHA-1 of the color and light buffers and the count and xor of every Rng.next(), the meta and the act timing. Next to it, a PNG
 // of a few frames of the default variant (color above, light below, raw buffer bits as RGBA) for pixel comparisons and
-// diff images. Freeze an effect once it looks right; refreeze only on purpose (M5 refreezes everything once).
-// new in C#, not in pixelfx (the variants and the layout come from Tools~/ref.mjs, made with pixelfx-godot's godot/port/ref.mjs)
+// diff images. Freeze an effect once it looks right; refreeze only on purpose.
+// new in C#, not in pixelfx (the variants and the layout follow pixelfx-godot's godot/port/ref.mjs)
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -102,6 +101,8 @@ namespace PixelFx
             var total = frameCount(meta, v);
             var f = createFrame(W, H);
             var wasOn = Rng.traceOn;
+            var previousN = Rng.traceN;
+            var previousX = Rng.traceX;
             Rng.traceOn = true;
             Rng.traceN = 0;
             Rng.traceX = 0;
@@ -125,6 +126,8 @@ namespace PixelFx
             finally
             {
                 Rng.traceOn = wasOn;
+                Rng.traceN = previousN;
+                Rng.traceX = previousX;
             }
             return r;
         }
@@ -154,6 +157,38 @@ namespace PixelFx
                 Buffer.BlockCopy(px, (y + h) * row + k * w * 4, l, y * w * 4, w * 4);
             }
             return (c, l);
+        }
+
+        /// <summary>How two buffers of one frame differ: pixels that differ, pixels drawn in either, and the largest channel step.</summary>
+        public struct Diff
+        {
+            public int px, drawn, visible, maxDelta;
+            /// <summary>The differing pixels as a share of the pixels drawn (0 when nothing differs).</summary>
+            public double frac => px == 0 ? 0 : (double)px / Math.Max(1, drawn);
+            /// <summary>The visibly differing pixels (a channel off by more than VISIBLE) as a share of the pixels drawn.</summary>
+            public double visibleFrac => visible == 0 ? 0 : (double)visible / Math.Max(1, drawn);
+        }
+
+        /// <summary>A channel step past this is visible (light buffers are additive glow, where a step of 1 or 2 is not).</summary>
+        public const int VISIBLE = 8;
+
+        /// <summary>Compare one frame's buffers (color: drawn means alpha > 0; light: any RGB).</summary>
+        public static Diff diff(int[] gold, int[] now, bool light)
+        {
+            var d = new Diff();
+            for (var i = 0; i < gold.Length; i++)
+            {
+                int a = gold[i], b = now[i];
+                var on = light ? ((a | b) & 0xffffff) != 0 : (((uint)a >> 24) | ((uint)b >> 24)) != 0;
+                if (on) d.drawn++;
+                if (a == b) continue;
+                d.px++;
+                var m = 0;
+                for (var s = 0; s < 32; s += 8) m = Math.Max(m, Math.Abs(((a >> s) & 255) - ((b >> s) & 255)));
+                if (m > VISIBLE) d.visible++;
+                d.maxDelta = Math.Max(d.maxDelta, m);
+            }
+            return d;
         }
 
         public sealed class Frozen

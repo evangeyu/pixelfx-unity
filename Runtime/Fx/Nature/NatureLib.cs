@@ -183,9 +183,14 @@ namespace PixelFx.Effects
         }
 
         private const int ROWS = 400;
-        private static readonly byte[] MASK = new byte[64 * 64];
-        private static readonly sbyte[] FACE = new sbyte[64 * 64];
-        private static readonly float[] RL = new float[ROWS], RR = new float[ROWS], RU = new float[ROWS];
+        private sealed class RenderBuffers
+        {
+            public readonly byte[] MASK = new byte[64 * 64];
+            public readonly sbyte[] FACE = new sbyte[64 * 64];
+            public readonly double[] RL = new double[ROWS], RR = new double[ROWS], RU = new double[ROWS];
+        }
+
+        [ThreadStatic] private static RenderBuffers renderBuffers;
 
         /// <summary>
         /// A faceted stone at (x, y): corners pts (from stoneShape) scaled by s and turned by a. Each wedge between
@@ -194,6 +199,7 @@ namespace PixelFx.Effects
         /// </summary>
         public static void drawRock(Painter p, double x, double y, double s, double a, List<double[]> pts, int[] S, double alpha = 1, bool white = false)
         {
+            var buffers = renderBuffers ??= new RenderBuffers();
             int n = S.Length, top = n - 2;
             double ca = cos(a), sa = sin(a);
             if (s < 1.4)
@@ -235,8 +241,8 @@ namespace PixelFx.Effects
                 {
                     double dx = X0 + i + 0.5 - x, dy = Y0 + j + 0.5 - y;
                     var k = j * 64 + i;
-                    MASK[k] = inPoly(V, dx, dy) ? (byte)1 : (byte)0;
-                    if (MASK[k] == 0) continue;
+                    buffers.MASK[k] = inPoly(V, dx, dy) ? (byte)1 : (byte)0;
+                    if (buffers.MASK[k] == 0) continue;
                     var g = Math.Atan2(dy, dx);
                     var f = 0;
                     for (var q = 0; q < vc; q++)
@@ -251,9 +257,9 @@ namespace PixelFx.Effects
                             break;
                         }
                     }
-                    FACE[k] = (sbyte)f;
+                    buffers.FACE[k] = (sbyte)f;
                 }
-            bool at(int i, int j) => i >= 0 && j >= 0 && i < N && j < N && MASK[j * 64 + i] == 1;
+            bool at(int i, int j) => i >= 0 && j >= 0 && i < N && j < N && buffers.MASK[j * 64 + i] == 1;
             for (var j = -1; j <= N; j++)
                 for (var i = -1; i <= N; i++)
                 {
@@ -268,7 +274,7 @@ namespace PixelFx.Effects
                         p.dot(X, Y, WHITE, alpha);
                         continue;
                     }
-                    double L = lit[FACE[j * 64 + i]];
+                    double L = lit[buffers.FACE[j * 64 + i]];
                     bool edge = !at(i - 1, j) || !at(i + 1, j) || !at(i, j - 1) || !at(i, j + 1);
                     var c = L > 0.55 ? S[top] : L > 0.15 ? S[top - 1] : L > -0.3 ? S[top - 2] : S[top - 3];
                     if (edge) c = L > 0.3 ? S[top + 1] : L < -0.2 ? S[Math.Max(1, top - 4)] : c;
@@ -283,6 +289,7 @@ namespace PixelFx.Effects
         /// </summary>
         public static void drawSpike(Painter p, double x, double baseY, double h, double w, double lean, SpikeLook sp, int[] S, SpikeOpts opts = null)
         {
+            var buffers = renderBuffers ??= new RenderBuffers();
             if (h < 1.5) return;
             opts ??= new SpikeOpts();
             double a = opts.a, glint = opts.glint, clip = opts.clip, floorY = opts.floor;
@@ -299,16 +306,16 @@ namespace PixelFx.Effects
             for (var k = 0; k < NR; k++)
             {
                 var u = (baseY - (Y0 + k + 0.5)) / h;
-                RU[k] = (float)u;
+                buffers.RU[k] = u;
                 if (u < 0 || u > 1 || Y0 + k + 0.5 > floorY)
                 {
-                    RL[k] = float.PositiveInfinity;
-                    RR[k] = float.NegativeInfinity;
+                    buffers.RL[k] = double.PositiveInfinity;
+                    buffers.RR[k] = double.NegativeInfinity;
                 }
                 else
                 {
-                    RL[k] = (float)(x + lean * u - hw(u, -1));
-                    RR[k] = (float)(x + lean * u + hw(u, 1));
+                    buffers.RL[k] = (x + lean * u - hw(u, -1));
+                    buffers.RR[k] = (x + lean * u + hw(u, 1));
                 }
             }
             bool inside(int px, int py)
@@ -316,9 +323,9 @@ namespace PixelFx.Effects
                 int k = py - Y0;
                 double fx = px + 0.5;
                 if (k < 0 || k >= NR) return false;
-                double rl = RL[k], rr = RR[k];
+                double rl = buffers.RL[k], rr = buffers.RR[k];
                 if (fx < rl || fx > rr) return false;
-                double ru = RU[k];
+                double ru = buffers.RU[k];
                 if (clip < 1 && ru > clip + (rand(px, 77) - 0.5) * 0.07) return false;
                 if (half == 0) return true;
                 var q = ((fx - rl) / Math.Max(0.5, rr - rl)) * 2 - 1;
@@ -340,7 +347,7 @@ namespace PixelFx.Effects
                         continue;
                     }
                     int k0 = py - Y0;
-                    double u = RU[k0], c = x + lean * u, l = RL[k0], r = RR[k0], fx = px + 0.5;
+                    double u = buffers.RU[k0], c = x + lean * u, l = buffers.RL[k0], r = buffers.RR[k0], fx = px + 0.5;
                     // which stratum this row sits in: facets jog sideways at each bedding plane, like stacked rock
                     var band = 0;
                     var st = false;

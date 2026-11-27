@@ -9,9 +9,9 @@
 // A rendered pose also knows, for each of its pixels, which pixel of the standing character it came from (`src`). That
 // is what lets an effect drawn on the standing body (frost, poison, a scan line) follow the body wherever it goes.
 //
-// C#: vectors are double[3] and matrices double[9], as in the JS. The scratch buffers that are Float32Arrays there are
-// float[] here (they round on store, and depth tests compare against the rounded value). posed() caches renders by the
-// pose's rounded fields, like the JS: what it returns depends on what was drawn before (clearCache() starts afresh).
+// C#: vectors are double[3] and matrices double[9], as in the JS; the scratch buffers (Float32Arrays there) are double[]
+// here. posed() caches renders by the pose's rounded fields, like the JS: what it returns depends on what was
+// drawn before (clearCache() starts afresh).
 // port-of: src/core/rig.js@525b7145624f53722fde335503cdf271d3958ca5
 using System;
 using System.Collections.Generic;
@@ -270,7 +270,7 @@ namespace PixelFx
         // ---- drawing: every part goes through one depth buffer
         private const int BW = 300, BH = 240, OX = 150, OY = 180; // the scratch grid, big enough for a raised scythe; feet at (OX, OY)
         private const int N = BW * BH;
-        private static readonly float[] Zb = new float[N], Tone = new float[N];
+        private static readonly double[] Zb = new double[N], Tone = new double[N];
         private static readonly sbyte[] Part = new sbyte[N], Mat = new sbyte[N], Fr = new sbyte[N];
         private static readonly int[] Col = new int[N];
         // finish()'s Maps, as arrays over the grid (only the pixels it touched are read)
@@ -288,8 +288,8 @@ namespace PixelFx
             if ((uint)i >= N) return;
             if (Part[i] == 0) touched.Add(i);
             else if (z <= Zb[i]) return;
-            Zb[i] = (float)z;
-            Tone[i] = (float)tone;
+            Zb[i] = z;
+            Tone[i] = tone;
             Part[i] = (sbyte)part;
             Mat[i] = (sbyte)mat;
             Fr[i] = (sbyte)curFrameIndex;
@@ -820,10 +820,15 @@ namespace PixelFx
 
         private static readonly Dictionary<string, RFrame> REST_FRAMES = solve(new Pose()).B;
 
+        // The quantized pose cache and the depth buffers belong to the same rendering path.
+        private static readonly object RenderLock = new object();
         private static readonly Dictionary<string, Posed> CACHE = new Dictionary<string, Posed>();
 
         /// <summary>Forget every cached render (the JS cache lives as long as its process).</summary>
-        public static void clearCache() => CACHE.Clear();
+        public static void clearCache()
+        {
+            lock (RenderLock) CACHE.Clear();
+        }
 
         // String(n) for the whole numbers Math.round gives
         private static string jsNum(double v)
@@ -870,13 +875,16 @@ namespace PixelFx
         /// <summary>The pixels of a pose: { n, xs, ys, color, src, ink, x0, y0, x1, y1 }, in local space with the feet at (0, 0).</summary>
         public static Posed posed(Pose pose)
         {
-            var key = keyOf(pose);
-            if (!CACHE.TryGetValue(key, out var r))
+            lock (RenderLock)
             {
-                if (CACHE.Count > 6000) CACHE.Clear();
-                CACHE[key] = r = render(pose);
+                var key = keyOf(pose);
+                if (!CACHE.TryGetValue(key, out var r))
+                {
+                    if (CACHE.Count > 6000) CACHE.Clear();
+                    CACHE[key] = r = render(pose);
+                }
+                return r;
             }
-            return r;
         }
 
         /// <summary>
@@ -914,9 +922,13 @@ namespace PixelFx
             var o = new List<PosedPart>();
             foreach (var (name, part) in PARTS)
             {
-                onlyPart = part;
-                var r = render(pose);
-                onlyPart = 0;
+                Posed r;
+                lock (RenderLock)
+                {
+                    onlyPart = part;
+                    try { r = render(pose); }
+                    finally { onlyPart = 0; }
+                }
                 if (r.n == 0) continue;
                 double cx = 0, cy = 0;
                 for (var i = 0; i < r.n; i++)

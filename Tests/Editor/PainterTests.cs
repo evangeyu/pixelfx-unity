@@ -10,14 +10,14 @@ using static PixelFx.Tests.Fixture;
 namespace PixelFx.Tests
 {
     /// <summary>
-    /// The painter against the JS core: each case of Tools~/ref.mjs's PAINTER_CASES draws into a 48 x 40 frame from a
-    /// placement, and the SHA-1 of both buffers must match the fixture's. The shape table is ref.mjs's, in its order.
+    /// The painter against its reference renders (core.json's painter cases): each case draws into a 48 x 40 frame from a
+    /// placement, and the SHA-1 of both buffers must match the fixture's. The shape table is in the fixture's order.
     /// </summary>
     public class PainterTests
     {
         private static readonly int[] R = ramp(PAL.fire);
 
-        // ref.mjs drawCase's callbacks
+        // the cases' ink callbacks
         private static readonly Ink dcol = colorFn(d => at(R, 1 - d));
         private static readonly Amount dalpha = alphaFn((d, a) => 1 - d * 0.6 + Math.Sin(a) * 0.1);
         private static readonly Ink vcol = colorFn((v, a) => Math.Cos(a * 3) > 0 ? R[2 + (int)Math.Floor(v * 4)] : R[7]);

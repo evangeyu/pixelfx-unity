@@ -55,7 +55,8 @@ namespace PixelFx.Effects
             public Ghosts g;
         }
 
-        private static readonly Dictionary<string, SetupCache> cache = new Dictionary<string, SetupCache>();
+        [ThreadStatic] private static Dictionary<string, SetupCache> _cache;
+        private static Dictionary<string, SetupCache> cache => _cache ??= new Dictionary<string, SetupCache>();
 
         private static double half(double y) => lerp(BOTW, TOPW, clamp(y / LENS));
 

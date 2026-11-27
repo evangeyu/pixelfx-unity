@@ -4,6 +4,7 @@
 // Copyright (c) 2026 Hugo Duprez.
 // port-of: src/fx/weather/falling-leaves.js@d758e3b1cee0272df06280d928cde1d3e6452bf0
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using static PixelFx.Px;
 using static PixelFx.Effects.WeatherLib;
@@ -73,7 +74,7 @@ namespace PixelFx.Effects
             {
                 var k = (y + 170) / 180;
                 var c = mix(top, low, k * k);
-                var a = (float)(0.32 + 0.1 * k);
+                var a = (0.32 + 0.1 * k);
                 for (var i = 0; i < R.w; i++)
                 {
                     R.c[i] = c;
@@ -165,7 +166,7 @@ namespace PixelFx.Effects
 
         // fallen leaves lying in a band along the floor, overlapping. They never move, so they're shaded once per seed
         // and palette and the pixels replayed
-        private static readonly Dictionary<string, List<double>> LITTER = new Dictionary<string, List<double>>();
+        private static readonly ConcurrentDictionary<string, List<double>> LITTER = new ConcurrentDictionary<string, List<double>>();
 
         private static void litter(Painter q, double S, int[][] R3)
         {

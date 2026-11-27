@@ -4,6 +4,9 @@ using NUnit.Framework;
 namespace PixelFx.Tests
 {
     /// <summary>Every ported effect passes the checker (check.mjs passes them all in JS). Warnings are printed, not failed.</summary>
+#if PIXELFX_DOTNET_TESTS
+    [Parallelizable(ParallelScope.All)]
+#endif
     public class CheckTests
     {
         public static IEnumerable<string> Ids() => FxRegistry.all.Keys;

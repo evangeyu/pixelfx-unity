@@ -52,9 +52,13 @@ namespace PixelFx.Effects
             new Bank { top = -42, bse = -8, bot = 10, sx = 0.8, sy = 2.8, lap = 1, alpha = 0.36, tone = new[] { 2, 3, 5 }, crest = 6, warp = 28, crestFrom = 1 },
         };
 
-        // Float32Arrays in JS
-        private static readonly float[] BR = new float[W], WARP = new float[W];
-        private static readonly float[][] P1 = { new float[W], new float[W], new float[W] }, P2 = { new float[W], new float[W], new float[W] };
+        private sealed class RenderBuffers
+        {
+            public readonly double[] BR = new double[W], WARP = new double[W];
+            public readonly double[][] P1 = { new double[W], new double[W], new double[W] }, P2 = { new double[W], new double[W], new double[W] };
+        }
+
+        [ThreadStatic] private static RenderBuffers renderBuffers;
 
         public override void drawBack(Painter p, double t, Opts o)
         {
@@ -74,29 +78,30 @@ namespace PixelFx.Effects
 
         private static void bank(Painter p, double t, double S, int[] C, int n)
         {
+            var buffers = renderBuffers ??= new RenderBuffers();
             var B = BANKS[n];
             WField F = field(S * 7 + n, 256, 128), G = field(S * 7 + 11, 256, 128, new[] { 4, 8, 16 });
             double drift = (256 * B.lap * t) / D, boil = (128 * t) / D;
-            float[] prev1 = P1[n], prev2 = P2[n];
+            double[] prev1 = buffers.P1[n], prev2 = buffers.P2[n];
             var tones = new[] { C[B.tone[0]], C[B.tone[1]], C[B.tone[2]] };
             var crest = mix(C[B.crest], WHITE, 0.12 + 0.08 * n);
             Array.Clear(prev1, 0, W);
             Array.Clear(prev2, 0, W);
             // the fog breathes: its top rises and falls a little along its length
-            for (var i = 0; i < W; i++) BR[i] = (float)(2 * sin((TAU * t) / D + (i - 160) * 0.006 + n * 1.7));
+            for (var i = 0; i < W; i++) buffers.BR[i] = (2 * sin((TAU * t) / D + (i - 160) * 0.006 + n * 1.7));
             rows(p, META, B.top - 2, B.bot, (y, R) =>
             {
                 var prof = smooth(B.top, B.bse, y) * (1 - smooth(B.bot - (B.bot < 10 ? 14 : 4), B.bot + 1, y));
-                for (var i = 0; i < W; i += 2) WARP[i] = WARP[i + 1] = (float)(sample(G, i * 0.35 + n * 70, y * 0.5 + boil) - 0.5);
+                for (var i = 0; i < W; i += 2) buffers.WARP[i] = buffers.WARP[i + 1] = (sample(G, i * 0.35 + n * 70, y * 0.5 + boil) - 0.5);
                 for (var i = 0; i < W; i++)
                 {
-                    double x = i - 160 + 0.5, w = WARP[i];
+                    double x = i - 160 + 0.5, w = buffers.WARP[i];
                     // the noise is pushed hard and clamped so it, not the height, shapes the fog: blobs, not stripes
-                    var nn = clamp((sample(F, x * B.sx + drift + w * B.warp, (y + BR[i]) * B.sy + w * 8) - 0.5) * 2.6 + 0.5) - 0.5;
+                    var nn = clamp((sample(F, x * B.sx + drift + w * B.warp, (y + buffers.BR[i]) * B.sy + w * 8) - 0.5) * 2.6 + 0.5) - 0.5;
                     var f = prof <= 0.01 ? 0 : (prof * 0.72 + nn * 0.95) * (0.6 + 0.5 * prof);
                     double above = prev2[i];
                     prev2[i] = prev1[i];
-                    prev1[i] = (float)f;
+                    prev1[i] = f;
                     if (f <= T[0]) continue;
                     var th = bayer(i, y) * BW;
                     int band = f > T[2] + th ? 2 : f > T[1] + th ? 1 : 0, solid = f > T[2] ? 2 : f > T[1] ? 1 : 0;
@@ -104,19 +109,19 @@ namespace PixelFx.Effects
                     if (solid >= B.crestFrom && above < T[solid])
                     {
                         R.c[i] = crest;
-                        R.a[i] = (float)(B.alpha * 0.95);
+                        R.a[i] = (B.alpha * 0.95);
                         R.l[i] = C[6];
-                        R.k[i] = 0.07f;
+                        R.k[i] = 0.07;
                     }
                     else
                     {
                         // dense fog scatters the most moonlight: it's the brightest part, with a little glow
                         R.c[i] = tones[band];
-                        R.a[i] = (float)(B.alpha * (0.55 + 0.25 * band));
+                        R.a[i] = (B.alpha * (0.55 + 0.25 * band));
                         if (band == 2)
                         {
                             R.l[i] = C[5];
-                            R.k[i] = (float)(0.03 + 0.02 * n);
+                            R.k[i] = (0.03 + 0.02 * n);
                         }
                     }
                     R.b[i] = 1;
@@ -138,10 +143,10 @@ namespace PixelFx.Effects
                     double x = i - 160 + 0.5, s = (sample(F, x * sx + drift, y * 6.5 + 30) - 0.64) * 3 * env;
                     if (s <= 0.05) continue;
                     R.c[i] = s > 0.35 ? C[5] : C[4];
-                    R.a[i] = (float)Math.Min(0.4, s);
+                    R.a[i] = Math.Min(0.4, s);
                     R.b[i] = 1;
                     R.l[i] = C[5];
-                    R.k[i] = (float)(s * 0.05);
+                    R.k[i] = (s * 0.05);
                 }
             });
         }

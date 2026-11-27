@@ -35,7 +35,8 @@ namespace PixelFx.Effects
         private const double D = 3;
         private const int PX = 48, TOP = -64, IN = PX - 4;
         private static readonly (double y, double a, double n, double f)[] SLIDE = { (-14, 8, 1, 0), (-31, 12, 2, 1.3), (-48, 9, 1, 3.6) };
-        private static readonly Dictionary<string, Ghosts> cache = new Dictionary<string, Ghosts>();
+        [ThreadStatic] private static Dictionary<string, Ghosts> _cache;
+        private static Dictionary<string, Ghosts> cache => _cache ??= new Dictionary<string, Ghosts>();
 
         private static double sweepX(double t, int s) => s * (34 - 68 * (0.5 - 0.5 * cos(TAU * (t / D) + (s > 0 ? 0 : 1.9))));
         private static double slideY(double t, (double y, double a, double n, double f) b) => b.y + b.a * sin(TAU * b.n * (t / D) + b.f);

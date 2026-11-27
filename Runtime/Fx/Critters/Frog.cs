@@ -31,8 +31,8 @@ namespace PixelFx.Effects
 
         private const double D = 2.6, T_CROUCH = 0.95, T_UP = 1.2, T_LAND = 1.62, T_SNAP = 1.4, T_BACK = 1.95, G = 1000;
         private static readonly double HOP = (G * pow(T_LAND - T_UP, 2)) / 8;
-        private static readonly CritterGrid GRID = new CritterGrid(-22, -40, 44, 44);
-        private static readonly CritterSwarm SWARM = new CritterSwarm();
+        [ThreadStatic] private static CritterGrid grid;
+        [ThreadStatic] private static CritterSwarm swarm;
         private static readonly int[] EYE = { hex("#3a2a08"), hex("#c89420"), hex("#ffd860") };
         private static readonly int TONGUE = hex("#e8607a"), FLY = hex("#141018"), WINGS = hex("#c8d0e0"), DUST = hex("#8a7f92");
 
@@ -164,7 +164,7 @@ namespace PixelFx.Effects
             var C = fit(o.colors("palette"), 7);
             var Bl = fit(o.colors("belly"), 3);
             var Pz = pose(t);
-            var g = GRID;
+            var g = (grid ??= new CritterGrid(-22, -40, 44, 44));
             frog(g, C, Bl, Pz);
             g.draw(p, 1, 0, round(Pz.by));
 
@@ -189,7 +189,7 @@ namespace PixelFx.Effects
                 p.glow(f.Value.x, f.Value.y, 3, WINGS, 0.15);
             }
 
-            var sw = SWARM.begin(t);
+            var sw = (swarm ??= new CritterSwarm()).begin(t);
             foreach (var (t0, n, pw) in new[] { (T_UP, 7, 0.6), (T_LAND, 18, 1.0) })
             {
                 double age = wrap(t - t0, D);

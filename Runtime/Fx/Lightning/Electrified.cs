@@ -62,7 +62,8 @@ namespace PixelFx.Effects
         private const int N = 60;
         private static readonly (int f0, double k)[] JOLTS = { (3, 1), (22, 0.7), (41, 0.9) };
         private static readonly double[] LIFT = { 1.1, 0.6, -0.2 };
-        private static readonly ConditionalWeakTable<Mask, List<double[]>> edges = new ConditionalWeakTable<Mask, List<double[]>>();
+        [ThreadStatic] private static ConditionalWeakTable<Mask, List<double[]>> _edges;
+        private static ConditionalWeakTable<Mask, List<double[]>> edges => _edges ??= new ConditionalWeakTable<Mask, List<double[]>>();
 
         // the silhouette's edge pixels, in local space
         private static List<double[]> edgeOf(Actor A)

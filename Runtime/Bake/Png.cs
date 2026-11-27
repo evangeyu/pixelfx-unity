@@ -12,22 +12,23 @@ namespace PixelFx
     public static class Png
     {
         private static readonly byte[] SIGNATURE = { 137, 80, 78, 71, 13, 10, 26, 10 };
-        private static uint[] _crc;
+        private static readonly uint[] CrcTable = makeCrcTable();
+
+        private static uint[] makeCrcTable()
+        {
+            var table = new uint[256];
+            for (uint n = 0; n < table.Length; n++)
+            {
+                var k = n;
+                for (var i = 0; i < 8; i++) k = (k & 1) != 0 ? 0xedb88320 ^ (k >> 1) : k >> 1;
+                table[n] = k;
+            }
+            return table;
+        }
 
         private static uint crc(byte[] b, int off, int len, uint c = 0xffffffff)
         {
-            if (_crc == null)
-            {
-                var t = new uint[256];
-                for (uint n = 0; n < 256; n++)
-                {
-                    var k = n;
-                    for (var i = 0; i < 8; i++) k = (k & 1) != 0 ? 0xedb88320 ^ (k >> 1) : k >> 1;
-                    t[n] = k;
-                }
-                _crc = t;
-            }
-            for (var i = off; i < off + len; i++) c = _crc[(c ^ b[i]) & 0xff] ^ (c >> 8);
+            for (var i = off; i < off + len; i++) c = CrcTable[(c ^ b[i]) & 0xff] ^ (c >> 8);
             return c;
         }
 

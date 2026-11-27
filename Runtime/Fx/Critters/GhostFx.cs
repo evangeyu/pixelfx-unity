@@ -29,7 +29,7 @@ namespace PixelFx.Effects
         public override Meta meta => META;
 
         private const double D = 2.4, R = 10.5;
-        private static readonly CritterGrid GRID = new CritterGrid(-20, -40, 40, 46);
+        [ThreadStatic] private static CritterGrid grid;
 
         private static (double x, double y) at(double t, double hover)
         {
@@ -99,7 +99,7 @@ namespace PixelFx.Effects
                         else if (cx - X > w + 0.3 && cx - X < w + 1.3 && i == 4) i = 5;
                     }
                 }
-                o2.a = (float)(h < 2 ? 0.86 : 0.95);
+                o2.a = (h < 2 ? 0.86 : 0.95);
                 return C[i];
             });
             return top;
@@ -111,7 +111,7 @@ namespace PixelFx.Effects
             var C = fit(o.colors("palette"), 7);
             var S = at(t, hover);
             double lagX = at(t - 0.3, hover).x - S.x;
-            var g = GRID;
+            var g = (grid ??= new CritterGrid(-20, -40, 40, 46));
             double top = sheet(g, C, t, lagX);
 
             double wt = wrap(t, D);

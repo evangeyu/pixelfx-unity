@@ -63,8 +63,8 @@ namespace PixelFx.Effects
         private const double D = 1.2;
         private static readonly int[] EVERY = { 0, 3, 4, 0 };
 
-        private static readonly ConditionalWeakTable<Mask, (int x, int y, int v)[]> LEVELS =
-            new ConditionalWeakTable<Mask, (int x, int y, int v)[]>();
+        [ThreadStatic] private static ConditionalWeakTable<Mask, (int x, int y, int v)[]> _LEVELS;
+        private static ConditionalWeakTable<Mask, (int x, int y, int v)[]> LEVELS => _LEVELS ??= new ConditionalWeakTable<Mask, (int x, int y, int v)[]>();
 
         private static (int x, int y, int v)[] levels(Actor a)
         {
