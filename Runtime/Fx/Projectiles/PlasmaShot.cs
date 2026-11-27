@@ -49,7 +49,7 @@ namespace PixelFx.Effects
 
             // an ion streak left in the air behind it, rippling and cooling in steps
             var T0 = -R * 3.2;
-            double tail(double x) => Math.Sin(x * 0.2 + w * 2) * (0.3 + ((T0 - x) / 44) * 1.8);
+            double tail(double x) => sin(x * 0.2 + w * 2) * (0.3 + ((T0 - x) / 44) * 1.8);
             for (var x = T0; x > T0 - 44; x -= 1)
             {
                 double u = (T0 - x) / 44, y = tail(x);
@@ -62,20 +62,20 @@ namespace PixelFx.Effects
             var balls = new List<Ball> { new Ball { x = 0, y = 0, r = R, h = 1, core = 0.8 } };
             for (var i = 0; i < 3; i++)
             {
-                double a = w * KNOT_SPEED[i] + (i * TAU) / 3, d = R * (0.5 + 0.1 * Math.Sin(w * 3 + i * 2));
-                balls.Add(new Ball { x = Math.Cos(a) * d - 0.4, y = Math.Sin(a) * d * 0.8, r = R * 0.32, h = 1, core = 1 });
+                double a = w * KNOT_SPEED[i] + (i * TAU) / 3, d = R * (0.5 + 0.1 * sin(w * 3 + i * 2));
+                balls.Add(new Ball { x = cos(a) * d - 0.4, y = sin(a) * d * 0.8, r = R * 0.32, h = 1, core = 1 });
             }
             // the tail: thick and hot where it leaves the body, tapering and cooling to a point, its axis still glowing
             for (var i = 1; i <= 6; i++)
             {
-                double x = -R * (0.5 + i * 0.42), wag = Math.Sin(w * 2 - i * 0.9) * (0.3 + i * 0.28), r = R * (0.62 - i * 0.08);
+                double x = -R * (0.5 + i * 0.42), wag = sin(w * 2 - i * 0.9) * (0.3 + i * 0.28), r = R * (0.62 - i * 0.08);
                 balls.Add(new Ball { x = x, y = wag, r = r, h = 0.96 - i * 0.05, core = Math.Sqrt((5.2 - i * 0.65) * 0.3) / r });
             }
             var drops = new List<Ball>();
             cycle(t, D, 11, S, r => r.range(0.34, 0.5), (age, life, r, i) =>
             {
                 double k = age / life, pull = r.range(450, 800), x = -R * 2.9 - 0.5 * pull * age * age - r.range(0, 16) * age;
-                var y = Math.Sin(w * 2 - 5.4 + age * 12) * 2 + r.range(-30, 30) * age * (0.4 + age);
+                var y = sin(w * 2 - 5.4 + age * 12) * 2 + r.range(-30, 30) * age * (0.4 + age);
                 var rad = R * r.range(0.3, 0.48) * (1 - k * 0.6);
                 drops.Add(new Ball { x = x, y = y, r = rad, h = 0.97 * (1 - k * 0.75), core = Math.Sqrt(Math.Max(0, 1 - k * 1.3) * 7 * 0.3) / rad, k = k });
             });
@@ -111,8 +111,8 @@ namespace PixelFx.Effects
                 var pts = new List<double[]>();
                 for (var i = 0; i <= n; i++)
                 {
-                    double a = a0 + (span * i) / n, rr = R + 0.6 + hgt * Math.Sin((Math.PI * i) / n) + (i % n != 0 ? g.range(-0.5, 0.5) : 0);
-                    pts.Add(new[] { Math.Cos(a) * rr - 0.4, Math.Sin(a) * rr * 0.92 });
+                    double a = a0 + (span * i) / n, rr = R + 0.6 + hgt * sin((Math.PI * i) / n) + (i % n != 0 ? g.range(-0.5, 0.5) : 0);
+                    pts.Add(new[] { cos(a) * rr - 0.4, sin(a) * rr * 0.92 });
                 }
                 p.polyline(pts, j != 0 ? C[5] : C[6]);
                 p.px(pts[3][0], pts[3][1], WHITE);
@@ -122,20 +122,20 @@ namespace PixelFx.Effects
             {
                 var g = rng(fr, j + 9, S);
                 double a = g.range(-2.2, 2.2), l = g.range(1.5, 4), r0 = R + 1;
-                double x0 = Math.Cos(a) * r0 - 0.4, y0 = Math.Sin(a) * r0 * 0.92;
-                p.line(x0, y0, x0 + Math.Cos(a) * l, y0 + Math.Sin(a) * l, j % 2 != 0 ? C[4] : C[5]);
+                double x0 = cos(a) * r0 - 0.4, y0 = sin(a) * r0 * 0.92;
+                p.line(x0, y0, x0 + cos(a) * l, y0 + sin(a) * l, j % 2 != 0 ? C[4] : C[5]);
             }
             // motes flung off the corona, streaking back
             int[] SP = { WHITE, C[6], C[5], C[3] };
             beat(t, D, 14, S + 5, r => r.range(0.12, 0.3), (age, life, r, i) =>
             {
                 double a = r.range(-2.4, 2.4), sp = r.range(60, 130);
-                var (x, y, vx, vy) = wake(Math.Cos(a) * (R + 1), Math.Sin(a) * (R + 1), Math.Cos(a) * sp, Math.Sin(a) * sp, age, V * 0.7, 4, 0);
+                var (x, y, vx, vy) = wake(cos(a) * (R + 1), sin(a) * (R + 1), cos(a) * sp, sin(a) * sp, age, V * 0.7, 4, 0);
                 if (x > left + 4 && Math.Abs(y) < 26) spark(p, x, y, vx, vy, 1 - age / life, SP, 0.4, 0.015, 6);
             });
 
             // light: a big soft pool, a hot heart that pulses with the churn, a point on every droplet
-            var pulse = 0.85 + 0.15 * Math.Sin(w * 4);
+            var pulse = 0.85 + 0.15 * sin(w * 4);
             p.glow(-2, 0, 34, C[3], 0.8 * pulse);
             p.glow(0, 0, 16, C[4], 0.35 * pulse);
             p.glow(1, 0, 7, C[6], 0.3 * pulse);

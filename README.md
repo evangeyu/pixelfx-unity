@@ -6,7 +6,7 @@ JavaScript original and checked against it value for value and frame for frame. 
 
 Status: **M3.** The whole core (numbers, randomness, noise, easing, colors, V8's sort, the painter, fonts, the simulation,
 the character rig, acts, moves), a C# baker equal to hgame's `tools/pixelfx/bake.mjs` (now hgame's default baker), C# twins
-of pixelfx's check and contact-sheet tools, and the 7 effects hgame bakes, each checked frame for frame against the JS.
+of pixelfx's check and contact-sheet tools, and all 244 effects across all 21 categories (impacts, projectiles, fire, melee, explosions, lightning, ice, water, weather, nature, holy, arcane, moves, shadow, status, pickups, scifi, spawn, transitions, ui and critters, the 7 hgame bakes among them), each checked frame for frame against the JS.
 Effects not ported yet are still baked from the JS original. New effects are written in C# (see `Documentation~/PORTING.md`).
 
 ## Install
@@ -39,7 +39,7 @@ PIXELFX_ROOT=/path/to/pixelfx node Tools~/ref.mjs --fixtures   # regenerate Test
 PIXELFX_ROOT=/path/to/pixelfx node Tools~/ref.mjs impacts/hit-spark   # .parity/js/<id>.json, then copy to Tests/Fixtures/fx/
 ```
 
-Then run the EditMode tests in Unity's Test Runner.
+Then run the EditMode tests in Unity's Test Runner (or `bash Tools~/dotnet-test/run.sh` on Linux for a C# 9 / CoreCLR check outside Unity).
 
 ## License
 

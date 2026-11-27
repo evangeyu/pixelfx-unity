@@ -13,9 +13,11 @@ Status of the core: see the table at the end. Stage: M3, the C# baker is hgame's
   `Tests/Fixtures/core.json`: values and painter hashes recorded from the JS core.
 - In Unity: Window > General > Test Runner > EditMode > `PixelFx.Tests.Editor`. The package must be listed under
   `"testables"` in the host project's `Packages/manifest.json`.
-- Exact equality is the rule. `Math.Sin/Cos/Atan2/Pow` come from the C library on both sides on Linux (Node 24 uses glibc's
-  pow and glibc-derived sin/cos); `Math.exp` is V8's fdlibm, so use `Px.exp`, which is bit-exact. The ease test alone
+- Exact equality is the rule. `Math.Atan2/Sqrt` match Node 24 on Linux; `sin`, `cos`, `tan`, `pow`, `exp`, `acos`,
+  `asin`, `atan`, `cbrt`, and `log` use the bit-exact `Px` twins (V8's fdlibm / `use_std_math_pow`). The ease test alone
   allows the last bit.
+- Outside Unity on Linux, `bash Tools~/dotnet-test/run.sh` (supports `--filter "Name~..."`) compiles `Runtime` and
+  `Tests/Editor` under C# 9 / CoreCLR. Unity's Test Runner on Mono remains the authority.
 
 ## File shape
 
@@ -39,8 +41,8 @@ Every file starts with its `port-of:` line (`git hash-object src/...js`). Upstre
 |---|---|
 | `Math.round(x)` | `round(x)` (halves up, like JS). **Never `Math.Round`** (rounds halves to even). `roundi(x)` for an int |
 | `Math.hypot(a, b[, c])` | `hypot(a, b[, c])` (V8's algorithm, bit-exact) |
-| `Math.sign`, `Math.cbrt`, `Math.log2`, `Math.exp` | `sign`, `cbrt`, `log2`, `exp` (where a bit matters) |
-| `Math.floor/ceil/abs/min/max/sqrt/sin/cos/atan2/pow` | `Math.Floor`, `Math.Ceiling`, ... on `double` |
+| `Math.sign`, `Math.sin/cos/tan/pow/exp/acos/asin/atan/cbrt/log`, `Math.log2` | `sign`, `sin`, `cos`, `tan`, `pow`, `exp`, `acos`, `asin`, `atan`, `cbrt`, `log`, `log2` (V8 bit-exact) |
+| `Math.floor/ceil/abs/min/max/sqrt/atan2` | `Math.Floor`, `Math.Ceiling`, ... on `double` |
 | `TAU`, `Math.PI` | `TAU`, `PI` (or `Math.PI`) |
 | `x \| 0` / `x >>> 0` / `Math.imul` | `i32(x)` / `u32(x)` / `imul(a, b)` |
 | `hash(...)`, `rand(...)`, `rng(...)`, `new Rng(s)` | the same (1 to 6 numbers without allocation; more go through `params`) |
@@ -66,13 +68,21 @@ Every file starts with its `port-of:` line (`git hash-object src/...js`). Upstre
    `truthy(a) ? a : b`; for colors (0 means nothing) `c != 0 ? c : other`.
 8. **No `float`, no Vector2/Vector3 for math.** They are 32-bit. JS `Float32Array` is the one place to use `float[]`
    (it rounds on store, and the effect relies on it).
+9. **Know which `Math` functions V8 computes itself.** `Math.Atan2/Sqrt` match Node 24 on Linux. V8 computes the
+   rest with its own fdlibm port (`sin`/`cos` also differ in the last bit on glibc 2.28+, Windows and macOS), and Node
+   24's `use_std_math_pow` special-cases `y == 2` as `x * x` and `y == 0.5` as `sqrt` (where glibc 2.41 `libm.pow(x, 2)`
+   can differ by 1 ulp). Use the `Px` twins: `sin`, `cos`, `tan`, `pow`, `exp`, `acos`, `asin`, `atan`, `cbrt`, `log`.
+   When an effect needs another of them, port it from V8's `src/base/ieee754.cc` into `Px.Math.cs` (bit patterns for
+   the constants), check it bit for bit against Node over 10^5 inputs and add vectors to `CoreMathTests` (as
+   `SinCosMatchV8`, `PowMatchesNode24`, `AcosAsinMatchV8`, `AtanMatchesV8`, `CbrtMatchesV8`, `TanMatchesV8` and
+   `LogMatchesV8` do). `a ** b` is `pow(a, b)`.
 
 ## Colors
 
 - A color is an `int` with the JS bits: `rgb()` and `hex()` give *signed* ints (opaque colors are negative).
 - Frame buffers (`color`, `light`) are `int[]` holding the same bits as the JS `Uint32Array`s.
 - When you read a pixel from a buffer and **compare it or use it as a key**, compare as `uint` (`(uint)C[i]`), as JS
-  reads a `Uint32Array` unsigned. `c >>> 24` is `alpha(c)` or `(int)((uint)c >> 24)`.
+  reads a `Uint32Array` unsigned (while `hex()` / `ramp()` values stored in regular arrays or compared against `Uint32Array` elements in JS differ in sign for opaque colors). `c >>> 24` is `alpha(c)` or `(int)((uint)c >> 24)`.
 
 ## Collections
 
@@ -106,6 +116,7 @@ lambda into a struct:
 | `crystal(p, ..., PAL.ice, { glint: 0.4 })` | `crystal(p, ..., PAL.ice, new CrystalOpts { glint = 0.4 })` |
 | `fly(...)` returning `[x, y]` | a tuple: `var (x, y) = fly(...)` |
 | point lists `[[x, y], ...]` | `double[]` points in a list or array (`new[] { new double[] { x, y }, ... }`) |
+| `Object.create(p)` with `put`, `add`, `blendPx` or `glow` replaced (weather's `clip`) | a `Painter` subclass that copies `p`'s placement, shares its buffers and passes the writes on to `p` (`ClipPainter`). `put`, `add`, `blendPx` and `glow` are virtual for this; JS helpers handed the clipped painter (`sparkle`, `Particles.draw`) reach the replaced `glow`, and so do the C# ones |
 
 A color function returns `int` (0: nothing), an alpha function `double`. Like JS, a one-argument function ignores the
 second coordinate; a two-argument function called with one (line's `u`) gets `NaN` for the second (JS `undefined`).
@@ -115,7 +126,7 @@ second coordinate; a two-argument function called with one (line's `u`) gets `Na
 An effect is a class deriving from `Effect`: `meta` (a `Meta` with the JS fields: name, desc, tags, size, origin, duration,
 loop, fps, bg, actor, options), `draw(p, t, o)` and, if the JS has one, `drawBack(p, t, o)`. A simulated effect keeps what
 the JS `create(o)` closure captured as fields: `create(o)` sets them up, `update(dt, o)` steps, `draw`/`drawBack` get the
-same `(p, t, o)` arguments. `createFx(new MyEffect(), o)` gives an `FxInstance` (one `Effect` object per instance).
+same `(p, t, o)` arguments. `createFx(new MyEffect(), o)` gives an `FxInstance` (one `Effect` object per instance). Simulated effects that keep `private double t;` must NOT shadow it with `double t` in `draw`/`drawBack` (name the parameter `double _` so `draw` reads the 120 Hz-accumulated `this.t`, matching JS's closure `t`).
 
 Options are `Opts` (a `Dictionary<string, object>`, so a missing key is JS `undefined`):
 
@@ -154,7 +165,8 @@ the same process. Parity runs start each act with `Rig.clearCache()` (ref.mjs gi
 
 1. `Runtime/Fx/<Category>/<Name>.cs`, namespace `PixelFx.Effects`, a class deriving from `Effect` with
    `public const string ID = "<cat>/<name>"` (the JS file's path under `src/fx`), its `port-of:` line, `meta` copied
-   from the JS (option numbers as `double`: `["seed"] = 4.0`).
+   from the JS (option numbers as `double`: `["seed"] = 4.0`). If the name is taken by a class in the category's
+   lib (water's `Ripples`), the effect class gets an `Fx` suffix (`RipplesFx`, still `Ripples.cs`); the ID is unchanged. Helper types whose names collide across categories (e.g. `Drops`/`Drop` in water vs nature) are nested inside `<Cat>Lib` (`NatureLib.Drops`).
 2. A line in `Runtime/Fx/Registry.cs`.
 3. `node Tools~/ref.mjs <cat>/<name>` (Node 24, `PIXELFX_ROOT` set) and copy `.parity/js/<cat>/<name>.json` to
    `Tests/Fixtures/fx/<cat>/`. `FxParityTests` then checks every frame of every variant (default, flip, angle, pal4,
@@ -169,13 +181,15 @@ now and then: in small-explosion that moved one blended dust pixel at frame 24. 
 exact on Linux (glibc on both sides). On Windows and macOS, Unity's `Math.Pow` comes from another C library, and a
 pow-heavy effect may differ by a pixel there; check parity on Linux. When a frame differs only in color with the right
 random count, suspect `pow` first: `node24.sh` gives the reference, and replaying the JS with glibc math (as
-`glibc-pow.mjs` does for pow) shows whether the JS breaks at the same frame.
+`glibc-pow.mjs` does for pow) shows whether the JS breaks at the same frame. The `**` operator is V8's pow too, and can't
+be patched at run time: `glibc-pow.mjs` registers `pow-op.mjs`, a module load hook that rewrites ` a ** b ` in the pixelfx
+sources (stripping `?v=...` query strings from `loadEffect()`) into `Math.pow(a, b)` before they run.
 
 Category helpers (`src/fx/<cat>/_lib.js`) go to `Runtime/Fx/<Cat>/<Cat>Lib.cs`, a static class used with
 `using static PixelFx.Effects.<Cat>Lib;`. Port a helper with the first effect that uses it and list it in the file's
 header ("Ported so far: ..."), so nothing untested goes in. JS objects that helpers pass around become small classes
 (`Swing`, `Spike`, `ImpactsLib.Crack`); particles for `FireLib.looped` derive from `Looped`; extra fields an effect
-hangs on a `Bit` go in `flag`, `aux` and `data`.
+hangs on a `Bit` go in `flag`, `aux` and `data` (and the explosions' molten `heat`, which their `rock()` reads).
 
 ## Baking
 
@@ -223,7 +237,7 @@ are fine; hoist one into a field only when it captures nothing per call.
 
 | JS | C# | Tests |
 |---|---|---|
-| `math.js` | `Runtime/Core/Px.Math.cs`, `Px.Ease.cs`, `Rng.cs` | hash, rand, Rng, noise*, hypot, round, ease, exp |
+| `math.js` | `Runtime/Core/Px.Math.cs`, `Px.Ease.cs`, `Rng.cs` | hash, rand, Rng, noise*, hypot, round, ease, exp, pow; sin, cos, acos, asin, atan, cbrt, tan and log against V8 |
 | `color.js` | `Runtime/Core/Px.Color.cs` | fit, at, blend, mix, scale, luma, hex |
 | V8 `Array.prototype.sort` | `Runtime/Core/Px.Sort.cs` | sort by key, shuffle |
 | `painter.js` | `Runtime/Core/Painter.cs`, `Ink.cs` | 140 painter hashes (28 shapes x 5 placements) |
@@ -238,5 +252,5 @@ are fine; hoist one into a field only when it captures nothing per call.
 | `chain.js` | `Runtime/Core/Chain.cs` | through effects that use it (M2) |
 | tools/lib/fxlib.mjs `renderFrames` | `Runtime/Bake/Render.cs` | through the bake tests |
 | hgame `tools/pixelfx/bake.mjs` | `Runtime/Bake/Baker.cs`, `Json.cs`, `Editor/BakeWriter.cs` | json text and sheet hashes of 3 entries |
-| effects | `Runtime/Fx/` (7 of 234: hgame's bake_list: fireball, small-explosion, plasma-shot, plasma-explosion, ground-slam, hit-spark, heavy-cleave) | every frame of every variant; bake json and sheets |
-| category `_lib.js` | `Runtime/Fx/<Category>/<Category>Lib.cs` (fire, projectiles, explosions, impacts, melee): only what the ported effects use, listed in each file's header | through those effects |
+| effects | `Runtime/Fx/` (244 of 244). All 21 categories complete: impacts (11), projectiles (13), fire (12), melee (12), explosions (12), lightning (11), ice (10), water (12), weather (12), nature (13), holy (10), arcane (12), moves (12), shadow (12), status (13), pickups (11), scifi (12), spawn (10), transitions (10), ui (12), critters (12); hgame's bake_list is all among them | every frame of every variant; bake json and sheets; `CheckTests` |
+| category `_lib.js` | `Runtime/Fx/<Category>/<Category>Lib.cs`: impacts, projectiles, fire, melee, explosions, lightning, ice, water, weather, holy, arcane, shadow, status, pickups, scifi, spawn, transitions, ui, critters and nature (`bubble` unused/unported) (`moves` has no `_lib.js`) | through those effects |

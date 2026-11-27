@@ -54,7 +54,7 @@ namespace PixelFx.Effects
                 {
                     double dx = (x + 0.5) / rx, dy = (y + 0.5) / ry, d = Math.Sqrt(dx * dx + dy * dy);
                     if (d > 1) continue;
-                    double k = rand(x * 31 + y, 3), T = Math.Pow(clamp(1 - t / cool), 1.4) * (1.25 - d) - k * 0.35;
+                    double k = rand(x * 31 + y, 3), T = pow(clamp(1 - t / cool), 1.4) * (1.25 - d) - k * 0.35;
                     if (T > 0.06)
                     {
                         var c = heat[(int)Math.Min(heat.Length - 1, Math.Floor((1 - Math.Min(1, T)) * (heat.Length - 1)))];
@@ -68,7 +68,7 @@ namespace PixelFx.Effects
         // a rock: a lit side, a shaded side, an outline, spinning
         private static void rock(Painter p, Bit b, Stone st)
         {
-            double r = 0.6 + b.s * 0.75, fade = Math.Min(1, b.life / 0.5), lx = Math.Cos(b.a) * r * 0.4, ly = Math.Sin(b.a) * r * 0.4;
+            double r = 0.6 + b.s * 0.75, fade = Math.Min(1, b.life / 0.5), lx = cos(b.a) * r * 0.4, ly = sin(b.a) * r * 0.4;
             p.shade(b.x - r - 1, b.y - r - 1, b.x + r + 1, b.y + r + 1, (x, y, out_) =>
             {
                 double dx = x - b.x, dy = y - b.y, d = hypot(dx * 1.15, dy);
@@ -108,7 +108,7 @@ namespace PixelFx.Effects
             F = fit(o.colors("palette"), 8);
             S = o.num("size");
             RAD = 18 * S;
-            var POWER = 0.9 * Math.Pow(S, 0.8);
+            var POWER = 0.9 * pow(S, 0.8);
             const double EARTH = 1.6;
             st = stone(o.color("stone"));
             R = new Rng(o.num("seed"));
@@ -132,33 +132,33 @@ namespace PixelFx.Effects
             for (var i = 0; i < round(28 * POWER); i++)
             {
                 double a = R.range(0, TAU), d = R.range(0, RAD * 0.55), sp = R.range(40, 210) * POWER;
-                ps.spawn(P.FIRE, Math.Cos(a) * d, Y + Math.Sin(a) * d, Math.Cos(a) * sp, Math.Sin(a) * sp * 0.8 - 40, R.range(0.55, 1.15), 0, R.range(RAD * 0.22, RAD * 0.46), 0, R.chance(0.45) ? PF.SMOKES | PF.BIG : 0);
+                ps.spawn(P.FIRE, cos(a) * d, Y + sin(a) * d, cos(a) * sp, sin(a) * sp * 0.8 - 40, R.range(0.55, 1.15), 0, R.range(RAD * 0.22, RAD * 0.46), 0, R.chance(0.45) ? PF.SMOKES | PF.BIG : 0);
             }
             for (var i = 0; i < 5; i++)
             {
                 double a = R.range(0, TAU), d = R.range(RAD * 0.1, RAD * 0.5);
-                ps.spawn(P.SMOKE, Math.Cos(a) * d, Y + Math.Sin(a) * d, Math.Cos(a) * 30, Math.Sin(a) * 20 - 30, R.range(0.9, 1.5), rgb(34, 29, 38), R.range(RAD * 0.15, RAD * 0.26), R.range(0.06, 0.2), PF.BIG);
+                ps.spawn(P.SMOKE, cos(a) * d, Y + sin(a) * d, cos(a) * 30, sin(a) * 20 - 30, R.range(0.9, 1.5), rgb(34, 29, 38), R.range(RAD * 0.15, RAD * 0.26), R.range(0.06, 0.2), PF.BIG);
             }
             for (var i = 0; i < 5; i++) ps.spawn(P.FIRE, R.range(-RAD * 0.25, RAD * 0.25), Y, R.range(-12, 12), R.range(-180, -100), R.range(0.8, 1.3), 0, R.range(RAD * 0.24, RAD * 0.36), R.range(0, 0.1), R.chance(0.6) ? PF.SMOKES | PF.BIG : 0);
             for (var i = 0; i < round(10 * POWER); i++)
             {
                 double a = R.range(0, TAU), d = R.range(0, RAD * 0.7), sp = R.range(15, 100);
-                ps.spawn(P.SMOKE, Math.Cos(a) * d, Y + Math.Sin(a) * d, Math.Cos(a) * sp, Math.Sin(a) * sp * 0.6 - 35, R.range(1.8, 2.8), 0, R.range(RAD * 0.26, RAD * 0.44), R.range(0.12, 0.45), PF.BIG);
+                ps.spawn(P.SMOKE, cos(a) * d, Y + sin(a) * d, cos(a) * sp, sin(a) * sp * 0.6 - 35, R.range(1.8, 2.8), 0, R.range(RAD * 0.26, RAD * 0.44), R.range(0.12, 0.45), PF.BIG);
             }
             for (var i = 0; i < round(80 * POWER); i++)
             {
                 double a = R.range(0, TAU), sp = R.range(140, 380) * POWER;
-                ps.spawn(P.SPARK, 0, Y, Math.Cos(a) * sp, Math.Sin(a) * sp - 70, R.range(0.18, 0.6));
+                ps.spawn(P.SPARK, 0, Y, cos(a) * sp, sin(a) * sp - 70, R.range(0.18, 0.6));
             }
             for (var i = 0; i < round(40 * POWER); i++)
             {
                 double a = R.range(0, TAU), sp = R.range(30, 150);
-                ps.spawn(P.EMBER, Math.Cos(a) * RAD * 0.4, Y + Math.Sin(a) * RAD * 0.4, Math.Cos(a) * sp, Math.Sin(a) * sp - 75, R.range(1.2, 2.6), F[3]);
+                ps.spawn(P.EMBER, cos(a) * RAD * 0.4, Y + sin(a) * RAD * 0.4, cos(a) * sp, sin(a) * sp - 75, R.range(1.2, 2.6), F[3]);
             }
             for (var i = 0; i < round(R.range(9, 14) * Math.Max(0, POWER - 0.55)); i++)
             {
                 double a = -Math.PI / 2 + R.range(-1.35, 1.35), sp = R.range(170, 330);
-                ps.spawn(P.BRAND, 0, Y, Math.Cos(a) * sp, Math.Sin(a) * sp, R.range(0.7, 1.3));
+                ps.spawn(P.BRAND, 0, Y, cos(a) * sp, sin(a) * sp, R.range(0.7, 1.3));
             }
             // the ground's part: dust rolling out along the floor, rocks and grit thrown up, a dust column
             for (var i = 0; i < round(RAD * 0.5); i++)
@@ -171,14 +171,14 @@ namespace PixelFx.Effects
             for (var i = 0; i < round(EARTH * RAD * 4); i++)
             {
                 double u = R.range(-1, 1), a = -Math.PI / 2 + u * 0.5, sp = R.range(5, 15) * RAD * (1 - 0.45 * Math.Abs(u));
-                ps.spawn(P.GRIT, u * 0.25 * RAD, -1, Math.Cos(a) * sp, Math.Sin(a) * sp, R.range(1.2, 2.2), R.pick(new[] { st.light, st.body, st.body, st.shade }), R.chance(0.45) ? 2 : 1);
+                ps.spawn(P.GRIT, u * 0.25 * RAD, -1, cos(a) * sp, sin(a) * sp, R.range(1.2, 2.2), R.pick(new[] { st.light, st.body, st.body, st.shade }), R.chance(0.45) ? 2 : 1);
             }
             for (var i = 0; i < round(EARTH * 12); i++)
                 ps.spawn(P.SMOKE, R.range(-0.3, 0.3) * RAD, -R.range(2, RAD * 0.6), R.range(-15, 15), -R.range(60, 190) * EARTH * 0.6, R.range(1.6, 2.6), st.dust, R.range(5, 9) * Math.Sqrt(S) + RAD / 7, R.range(0, 0.15), PF.BIG);
             bandRamp = new[] { st.body, st.light, F[3], F[6] };
         }
 
-        private static readonly Func<double, bool> FarHalf = g => Math.Sin(g) < 0, NearHalf = g => Math.Sin(g) >= 0;
+        private static readonly Func<double, bool> FarHalf = g => sin(g) < 0, NearHalf = g => sin(g) >= 0;
 
         public override void update(double dt, Opts o)
         {
@@ -224,7 +224,7 @@ namespace PixelFx.Effects
             }
             foreach (var r in rings)
             {
-                double k2 = r.life / r.max, e = 1 - Math.Pow(k2, 3);
+                double k2 = r.life / r.max, e = 1 - pow(k2, 3);
                 p.ring(0, Y, r.r0 + (r.r1 - r.r0) * e, Math.Max(1, r.thick * k2 + 0.4), r.c, Math.Min(1, k2 * 1.6));
             }
             lights.draw(p);

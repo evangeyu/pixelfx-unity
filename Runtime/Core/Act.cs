@@ -45,6 +45,8 @@ namespace PixelFx
         public double flash = 0.05;
         /// <summary>A SKINS name it leaves on the target (null leaves the skin as it is).</summary>
         public string skin;
+        /// <summary>JS `skin: null` (not left out): takes the skin off the target.</summary>
+        public bool clearSkin;
         public double shiver;
         public double y = -26;
 
@@ -108,7 +110,7 @@ namespace PixelFx
             h ??= new Hit();
             omega += h.push;
             flashT = Math.Max(flashT, h.flash);
-            if (h.skin != null) skin = h.skin;
+            if (h.skin != null || h.clearSkin) skin = h.skin;
             if (truthy(h.shiver)) shiver = h.shiver;
             for (var k = 0; k < h.straw; k++)
             {
@@ -142,7 +144,7 @@ namespace PixelFx
 
         public void draw(int[] C, int W, int H, double X, double Y, bool flip)
         {
-            var tan = Math.Tan(theta);
+            var tan = Px.tan(theta);
             var sv = shiver > 0 ? ((i32(Math.Floor(clock * 30)) & 1) != 0 ? 1 : -1) : 0;
             var name = flashT > 0 ? "flash" : skin;
             (int c, double k) sk = default;
@@ -457,7 +459,7 @@ namespace PixelFx
             {
                 if (shakeT <= 0) return (0, 0);
                 double k = amp * (shakeT / shake0), f = Math.Floor(shakeT * 60);
-                return (round(Math.Sin(f * 2.4) * k), round(Math.Cos(f * 3.7) * k * 0.7));
+                return (round(sin(f * 2.4) * k), round(cos(f * 3.7) * k * 0.7));
             }
         }
 

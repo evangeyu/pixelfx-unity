@@ -2,8 +2,7 @@
 // motion in closed form so looping effects can draw them from t alone and stay seamless. The tongue, lick, puff, smoke,
 // ember and spark recipes are adapted from Sprite Fusion's open-source fire (https://www.spritefusion.com/pixel-art-vfx/fire),
 // MIT License, Copyright (c) 2026 Hugo Duprez.
-// Ported so far: pnoise, noiseFor, looped, flicker, hotFirst, LAYERS, BIG_LAYERS, BACK_LAYERS, flameTongue, flameBlade,
-// solid, soft, firePuff, lick, smokePuff, ember, spark, drift. Not yet: sparkAt, floorLight, simDraw, burn.
+// All of it is ported.
 // port-of: src/fx/fire/_lib.js@f39107f588c1e887b29e7e7c798bb53b89626531
 using System;
 using System.Collections.Generic;
@@ -21,6 +20,24 @@ namespace PixelFx.Effects
     public class Looped
     {
         public double life;
+    }
+
+    /// <summary>
+    /// burn()'s options: H (hot-first ramp), D (loop length), NL (noiseFor(D)), S (seed), height, x, y (the base), lean,
+    /// rates per second (puffs and licks per tongue, smoke, embers), spread (how wide embers and smoke leave), glow (light
+    /// strength), glowR, wind, smokeSize, smokeLife [min, max], mid(fl) (called after the tongues, before what flies off them).
+    /// null means the JS default.
+    /// </summary>
+    public sealed class BurnOpts
+    {
+        public int[] H;
+        public double D;
+        public LoopNoise NL;
+        public double S;
+        public double height;
+        public double? x, y, spread, glow, lean, smoke, puffs, licks, embers, glowR, wind, smokeSize;
+        public double[] smokeLife;
+        public Action<double> mid;
     }
 
     public static class FireLib
@@ -96,7 +113,7 @@ namespace PixelFx.Effects
                 for (double r = 0; r <= L; r++)
                 {
                     var u = r / Math.Max(1, L);
-                    var half = w * lw * Math.Pow(1 - u, 0.85) * Math.Min(1, (r + 1.5) / 3.5) + N(9, n, r * 0.45) * jit;
+                    var half = w * lw * pow(1 - u, 0.85) * Math.Min(1, (r + 1.5) / 3.5) + N(9, n, r * 0.45) * jit;
                     if (half < 0.3) continue;
                     double cx = x + sx * u * u * lh + N(4, n + 7, r * 0.2) * u * wob, Y = round(y - r);
                     for (double px = round(cx - half), x1 = round(cx + half); px <= x1; px++) p.px(px, Y, c);
@@ -119,7 +136,7 @@ namespace PixelFx.Effects
                 for (double r = 0; r <= L; r += 0.5)
                 {
                     var u = r / Math.Max(1, L);
-                    var half = w * lw * Math.Pow(1 - u, 0.85) * Math.Min(1, (r + 1.5) / 3.5) + N(9, n, r * 0.45) * jit;
+                    var half = w * lw * pow(1 - u, 0.85) * Math.Min(1, (r + 1.5) / 3.5) + N(9, n, r * 0.45) * jit;
                     if (half < 0.3) continue;
                     double off = bend * u * u * lh + N(4, n + 7, r * 0.2) * u * wob, cx = x + ux * r + nx * off, cy = y + uy * r + ny * off;
                     for (var q = -half; q <= half; q += 0.5) p.px(cx + nx * q, cy + ny * q, c);
@@ -172,7 +189,7 @@ namespace PixelFx.Effects
         {
             var age = 1 - k;
             var n = H.Count;
-            var heat = Math.Min(0.999, Math.Pow(age, 0.62) + frac * 0.1);
+            var heat = Math.Min(0.999, pow(age, 0.62) + frac * 0.1);
             var idx = (int)Math.Min(n - 2, Math.Floor(heat * (n - 1)));
             var r = size * (0.55 + 0.45 * Math.Min(1, age * 7)) * (1 - age * 0.55);
             var c = H[idx];
@@ -214,7 +231,7 @@ namespace PixelFx.Effects
         /// <summary>An ember with life left k cooling through cols [hot, warm, cool, rim], flickering out near the end.</summary>
         public static void ember(Painter p, double x, double y, double k, double size, IReadOnlyList<int> cols, double ph)
         {
-            if (k < 0.25 && Math.Sin(ph) < 0) return;
+            if (k < 0.25 && sin(ph) < 0) return;
             var c = k > 0.6 ? cols[0] : k > 0.3 ? cols[1] : cols[2];
             if (size >= 2)
             {
@@ -258,6 +275,236 @@ namespace PixelFx.Effects
             var (X0, X1) = along(x, vx, ax, kx, t);
             var (Y0, Y1) = along(y, vy, ay, ky, t);
             return (X0, Y0, X1, Y1);
+        }
+
+        /// <summary>A spark's flight: falls, drags, and bounces off the floor at y = floor, losing speed each time.</summary>
+        public static (double x, double y, double vx, double vy) sparkAt(double x, double y, double vx, double vy, double t, double floor = 0, double g = 427, double k = 2.2)
+        {
+            var s = (x, y, vx, vy);
+            var left = t;
+            for (var b = 0; b < 3; b++)
+            {
+                var e = drift(s.x, s.y, s.vx, s.vy, left, 0, g, k, k);
+                if (e.y < floor || s.y >= floor) return e;
+                double lo = 0, hi = left;
+                for (var i = 0; i < 16; i++)
+                {
+                    var m = (lo + hi) / 2;
+                    if (drift(s.x, s.y, s.vx, s.vy, m, 0, g, k, k).y < floor) lo = m;
+                    else hi = m;
+                }
+                var c = drift(s.x, s.y, s.vx, s.vy, hi, 0, g, k, k);
+                s = (c.x, floor - 0.25, c.vx * 0.7, -Math.Abs(c.vy) * 0.45);
+                left -= hi;
+            }
+            var ee = drift(s.x, s.y, s.vx, s.vy, left, 0, g, k, k);
+            return ee.y < floor ? ee : (ee.x, floor - 0.25, ee.vx, 0);
+        }
+
+        /// <summary>A pool of light on the floor: an ellipse of glow, k at its middle falling to 0 at its rim.</summary>
+        public static void floorLight(Painter p, double x, double y, double rx, double ry, int c, double k)
+        {
+            if (k <= 0.004 || rx < 1 || ry < 0.5) return;
+            p.shade(x - rx, y - ry, x + rx, y + ry, (px, py, out_) =>
+            {
+                double dx = (px - x) / rx, dy = (py - y) / ry, d = dx * dx + dy * dy;
+                if (d >= 1) return 0;
+                var f = 1 - Math.Sqrt(d);
+                out_.l = c;
+                out_.k = f * f * k;
+                return 0;
+            });
+        }
+
+        /// <summary>
+        /// A core Particles system drawn with its flame puffs recoloured down the hot-first ramp H (the core draws them in its
+        /// own fire colours): smoke and back particles, then the flames, then sparks and the rest on top. layer: "back",
+        /// "front" or null for both.
+        /// </summary>
+        public static void simDraw(Painter p, Particles ps, IReadOnlyList<int> H, string layer = null)
+        {
+            var all = new List<Particle>(ps.list);
+            var rest = new List<Particle>();
+            var fire = new List<Particle>();
+            foreach (var q in all) (q.k == P.FIRE ? fire : rest).Add(q);
+            void puffs(bool back)
+            {
+                foreach (var q in fire)
+                    if (q.delay <= 0 && ((q.flag & PF.BACK) != 0) == back) firePuff(p, q.x, q.y, q.life / q.max, q.size, q.seed % 1, H);
+            }
+            ps.list.Clear();
+            ps.list.AddRange(rest);
+            if (layer != "front")
+            {
+                ps.draw(p, "back");
+                puffs(true);
+            }
+            if (layer != "back")
+            {
+                puffs(false);
+                ps.draw(p, "front");
+            }
+            ps.list.Clear();
+            ps.list.AddRange(all);
+        }
+
+        private static readonly int SMOKE1 = hex("#5b5566");
+
+        private sealed class Tongue
+        {
+            public double dx, y, h, w, env, n;
+            public bool back;
+        }
+
+        private sealed class PlumePuff : Looped
+        {
+            public double x, y, vx, vy, s;
+        }
+
+        private sealed class TipPuff : Looped
+        {
+            public int i;
+            public double fire, sl, ox, oy, vx, vy, s, f;
+            public bool smokes;
+        }
+
+        private sealed class Lick : Looped
+        {
+            public int i;
+            public double vx, vy, s;
+        }
+
+        private sealed class Ember : Looped
+        {
+            public double x, y, vx, vy, s, a, b;
+        }
+
+        /// <summary>
+        /// A fire for loops, drawn from t alone. Tongues T: [dx, dy, height share, half-width, back row (1/0)] from the base
+        /// (o.x, o.y), back row first then outer to inner; licks torn off their tips, flame puffs that burn out into smoke, a
+        /// smoke plume curling off with the draught, embers, and the fire's light. Wide tongues get BIG_LAYERS. Returns
+        /// tip(i, tt) (x, y, height of tongue i at tt) and fl (this frame's flicker).
+        /// </summary>
+        public static (Func<int, double, (double x, double y, double h)> tip, double fl) burn(Painter p, double t, IReadOnlyList<double[]> T, BurnOpts o)
+        {
+            var H = o.H;
+            double D = o.D, S = o.S, HC = o.height, X = o.x ?? 0, Y = o.y ?? 0, W = o.spread ?? 6, G = o.glow ?? 1;
+            var NL = o.NL;
+            var N = noiseAt(NL, t);
+            double fla(double tt) => 0.74 + 0.16 * NL(tt, 7.3, S + 1) + 0.1 * NL(tt, 19, S + 2);
+            var fl = fla(t);
+            int SMOKE = mix(SMOKE1, H[6], 0.25), GLOW = mix(mix(H[3], H[4], 0.5), WHITE, 0.25);
+            int[] EMB = { H[1], H[2], H[4], H[6] };
+            var R = rng(S, 77);
+            int count(double rate) => (int)round(rate * D);
+            var TT = new Tongue[T.Count];
+            for (var i = 0; i < T.Count; i++)
+            {
+                var row = T[i];
+                var dx = row[0] + R.range(-0.3, 0.3);
+                var h = 2 + HC * row[2] * R.range(0.92, 1.08);
+                TT[i] = new Tongue { dx = dx, y = row[1], h = h, w = row[3] * R.range(0.92, 1.08), back = truthy(row[4]), env = row[2], n = (S * 7 + i) * 13 };
+            }
+            double lean(double tt) => NL(tt, 0.67, S + 90) * (o.lean ?? 0.1);
+            double height(int i, double tt)
+            {
+                double h = TT[i].h, n = TT[i].n, leap = Math.Max(0, NL(tt, 2.6, n + 70) - 0.55) * 1.4;
+                return (h + 0.25 * h * NL(tt, 3.3, n) + h * leap) * (0.9 + 0.1 * fla(tt));
+            }
+            double sweep(int i, double tt, double h) => NL(tt, 2.2, TT[i].n + 40) * (1 + h * 0.08) + lean(tt) * h * 0.9 - clamp(TT[i].dx * 0.3, -2.5, 2.5);
+            (double x, double y, double h) tip(int i, double tt)
+            {
+                var h = height(i, tt);
+                return (X + TT[i].dx + sweep(i, tt, h) * 0.85, Y + TT[i].y - h * 0.88 + 3, h);
+            }
+            void tongueAt(int i)
+            {
+                var q = TT[i];
+                var h = height(i, t);
+                flameTongue(p, X + q.dx, Y + q.y, h, q.w, sweep(i, t, h), N, q.n, H, q.back ? BACK_LAYERS : q.w > 2.2 ? BIG_LAYERS : LAYERS, 0.5, 1.1 + h * 0.04);
+            }
+
+            // the plume: each puff keeps the sway the plume had when it left, so the wiggle climbs it
+            var sl0 = o.smokeLife != null ? o.smokeLife[0] : 1.6;
+            var sl1 = o.smokeLife != null ? o.smokeLife[1] : 2.6;
+            looped(t, D, count(o.smoke ?? 12), S + 300, (r, j) =>
+            {
+                var q = new PlumePuff { x = r.range(-W, W) * 0.7, y = -HC * 0.8 - r.range(0, 6), vx = r.range(-2, 2), vy = -r.range(10, 17) };
+                q.life = r.range(sl0, sl1);
+                q.s = r.range(0.7, 1.1) * (o.smokeSize ?? 3);
+                return q;
+            }, (q, age, j) =>
+            {
+                var (x, y, _, _) = drift(q.x, q.y, q.vx, q.vy, age, o.wind ?? 3, -20, 1.6, 1);
+                smokePuff(p, X + x + NL(t - age, 0.8, S + 60) * (1.5 + 2.5 * age), Y + y, 1 - age / q.life, q.s, SMOKE);
+            });
+            // flame puffs shed from the tips
+            var puffs = new List<(double x, double y, double k, double s, double f)>();
+            looped(t, D, TT.Length * count(o.puffs ?? 8), S + 200, (r, j) =>
+            {
+                var i = j % TT.Length;
+                var fire = r.range(0.14, 0.3);
+                var smokes = r.chance(0.45);
+                var q = new TipPuff { i = i, fire = fire, smokes = smokes, sl = r.range(0.8, 1.4), ox = r.range(-1, 1), oy = r.range(0, 4), vx = r.range(-4, 4), vy = -r.range(15, 30) };
+                q.s = r.range(0.8, 1.6) * (0.8 + 0.6 * TT[i].env);
+                q.f = r.next();
+                q.life = fire + (smokes ? 1.4 : 0);
+                return q;
+            }, (q, age, j) =>
+            {
+                var (tx, ty, _) = tip(q.i, t - age);
+                var (x, y, vx, vy) = drift(tx + q.ox, ty + q.oy, q.vx, q.vy, Math.Min(age, q.fire), 0, -95, 5, 3.2);
+                if (age < q.fire)
+                {
+                    puffs.Add((x, y, 1 - age / q.fire, q.s, q.f));
+                    return;
+                }
+                if (age - q.fire > q.sl) return;
+                var (sx, sy, _, _) = drift(x, y, vx * 0.6, vy * 0.6 - 6, age - q.fire, o.wind ?? 3, -16, 1.6, 1.2);
+                smokePuff(p, sx, sy, 1 - (age - q.fire) / q.sl, q.s * 0.7, 0);
+            });
+            for (var i = 0; i < TT.Length; i++)
+                if (TT[i].back) tongueAt(i);
+            for (var i = 0; i < TT.Length; i++)
+                if (!TT[i].back) tongueAt(i);
+            o.mid?.Invoke(fl);
+            // licks torn off the tips, rising and shrinking
+            looped(t, D, TT.Length * count(o.licks ?? 4), S + 220, (r, j) =>
+            {
+                var q = new Lick { i = j % TT.Length, vx = r.range(-3, 3), vy = -r.range(12, 22) };
+                q.s = r.range(0.9, 1.6) * (0.8 + 0.5 * TT[j % TT.Length].env);
+                q.life = 0.26;
+                return q;
+            }, (q, age, j) =>
+            {
+                var (tx, ty, _) = tip(q.i, t - age);
+                lick(p, tx + q.vx * age, ty - 2 + q.vy * age, 1 - age / q.life, q.s, H);
+            });
+            foreach (var (x, y, k, s, f) in puffs) firePuff(p, x, y, k, s, f, H);
+            // embers carried up by the heat, wandering and cooling
+            looped(t, D, count(o.embers ?? 8), S + 500, (r, j) =>
+            {
+                var q = new Ember { x = r.range(-W, W), y = -r.range(HC * 0.3, HC * 0.8), vx = r.range(-15, 15), vy = -r.range(25, 60) };
+                q.life = r.range(1.1, 2.4);
+                q.s = r.chance(0.15) ? 2 : r.range(1, 1.6);
+                q.a = r.range(0, 6.3);
+                q.b = r.range(0, 6.3);
+                return q;
+            }, (q, age, j) =>
+            {
+                var (x, y, _, _) = drift(q.x, q.y, q.vx, q.vy, age, 0, -30, 1.6, 1.6);
+                ember(p, X + x + 7 * (sin(age * 2.3 + q.a) - sin(q.a)), Y + y + 2 * (sin(age * 3 + q.b) - sin(q.b)), 1 - age / q.life, q.s, EMB, age * 40 + q.a);
+            });
+            // light: a broad warm wash, lights on the flames, a hot heart at the base
+            if (G > 0)
+            {
+                double R1 = o.glowR ?? 46, lx = X + lean(t) * 12;
+                p.glow(lx, Y - HC * 0.35, R1 * 1.5, GLOW, 0.22 * fl * G);
+                p.glow(lx, Y - HC * 0.75, R1, GLOW, 0.34 * fl * G);
+                p.glow(X, Y - HC * 0.2, R1 * 0.32, H[2], 0.2 * fl * G);
+                p.glow(X, Y - 2, 8, H[0], 0.14 * fl * G);
+            }
+            return (tip, fl);
         }
     }
 }

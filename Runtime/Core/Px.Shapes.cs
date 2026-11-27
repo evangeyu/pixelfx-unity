@@ -40,7 +40,7 @@ namespace PixelFx
                 double x = path[i][0], y = path[i][1], px = path[i - 1][0], py = path[i - 1][1];
                 var a = Math.Atan2(y - py, x - px) + (r.next() < 0.5 ? -1 : 1) * spread * (0.4 + 0.6 * r.next());
                 var l = len * (0.4 + 0.6 * r.next());
-                o.Add(bolt(r, x, y, x + Math.Cos(a) * l, y + Math.Sin(a) * l, jag, 3));
+                o.Add(bolt(r, x, y, x + cos(a) * l, y + sin(a) * l, jag, 3));
             }
             return o;
         }
@@ -52,7 +52,7 @@ namespace PixelFx
             for (var i = 0; i < n * 2; i++)
             {
                 double a = rot + (i * Math.PI) / n, r = i % 2 != 0 ? r0 : r1;
-                pts[i] = new[] { cx + Math.Cos(a) * r, cy + Math.Sin(a) * r };
+                pts[i] = new[] { cx + cos(a) * r, cy + sin(a) * r };
             }
             return pts;
         }
@@ -61,7 +61,7 @@ namespace PixelFx
         public static double[][] ngon(double cx, double cy, double r, int n = 6, double rot = 0)
         {
             var pts = new double[n][];
-            for (var i = 0; i < n; i++) pts[i] = new[] { cx + Math.Cos(rot + (i * TAU) / n) * r, cy + Math.Sin(rot + (i * TAU) / n) * r };
+            for (var i = 0; i < n; i++) pts[i] = new[] { cx + cos(rot + (i * TAU) / n) * r, cy + sin(rot + (i * TAU) / n) * r };
             return pts;
         }
 

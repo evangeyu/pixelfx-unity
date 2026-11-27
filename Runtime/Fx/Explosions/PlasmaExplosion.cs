@@ -55,12 +55,12 @@ namespace PixelFx.Effects
             for (var i = 0; i < 46; i++)
             {
                 double a = R.range(0, TAU), sp = R.range(140, 360);
-                ps.spawn(P.MOTE, Math.Cos(a) * 4, Math.Sin(a) * 4, Math.Cos(a) * sp, Math.Sin(a) * sp, R.range(0.2, 0.42), R.pick(new[] { C[6], C[5], C[4], Vc[3] }), R.range(0.7, 1.1));
+                ps.spawn(P.MOTE, cos(a) * 4, sin(a) * 4, cos(a) * sp, sin(a) * sp, R.range(0.2, 0.42), R.pick(new[] { C[6], C[5], C[4], Vc[3] }), R.range(0.7, 1.1));
             }
             for (var i = 0; i < 26; i++)
             {
                 double a = R.range(0, TAU), sp = R.range(40, 140);
-                ps.spawn(P.FLAKE, Math.Cos(a) * 10, Math.Sin(a) * 10, Math.Cos(a) * sp, Math.Sin(a) * sp, R.range(0.8, 1.5), R.pick(new[] { C[5], Vc[3], Vc[4] }), R.range(0.6, 1.6));
+                ps.spawn(P.FLAKE, cos(a) * 10, sin(a) * 10, cos(a) * sp, sin(a) * sp, R.range(0.8, 1.5), R.pick(new[] { C[5], Vc[3], Vc[4] }), R.range(0.6, 1.6));
             }
             t = 0;
         }
@@ -72,7 +72,7 @@ namespace PixelFx.Effects
             if (t > 0.12 && t < 0.9 && R.chance(30 * dt))
             {
                 double a = R.range(0, TAU), r = shell(t);
-                ps.spawn(P.STAR, Math.Cos(a) * r, Math.Sin(a) * r, Math.Cos(a) * R.range(10, 40), Math.Sin(a) * R.range(10, 40), R.range(0.3, 0.6), R.chance(0.5) ? C[5] : Vc[4], R.range(0.5, 1.8));
+                ps.spawn(P.STAR, cos(a) * r, sin(a) * r, cos(a) * R.range(10, 40), sin(a) * R.range(10, 40), R.range(0.3, 0.6), R.chance(0.5) ? C[5] : Vc[4], R.range(0.5, 1.8));
             }
             ps.update(dt);
             cull(ps, -META.origin[0] + 3, -META.origin[1] + 3, META.size[0] - META.origin[0] - 3, META.size[1] - META.origin[1] - 3);
@@ -96,7 +96,7 @@ namespace PixelFx.Effects
                     if (v < hollow * 0.92) return 0;
                     // turbulent bands swirling round the heart, and bright filaments twisting through them
                     double n = noise(a * 4 + d * 0.25 + boil * 0.5, 5), w = v + n * 0.14;
-                    var fil = Math.Abs(Math.Sin(a * 5 + d * 0.32 - t * 14 + n * 2.5)) < 0.1;
+                    var fil = Math.Abs(sin(a * 5 + d * 0.32 - t * 14 + n * 2.5)) < 0.1;
                     out_.k = 0.25 * (1 - u);
                     if (v > 0.9) return Vc[2];
                     if (fil && v > 0.3) return u < 0.5 ? WHITE : C[5];
@@ -105,7 +105,7 @@ namespace PixelFx.Effects
                 p.glow(0, 0, r * 1.6 + 6, C[4], 0.6 * (1 - u));
             }
             if (t < 0.07) p.circle(0, 0, 9 - t * 60, WHITE);
-            if (t < 0.25) flare(p, 0, 0, 52 * Math.Pow(1 - t / 0.25, 1.3), 1 - t / 0.25, C);
+            if (t < 0.25) flare(p, 0, 0, 52 * pow(1 - t / 0.25, 1.3), 1 - t / 0.25, C);
             // shock rings: a fast bright one, a slower violet one
             var u1 = t / 0.42;
             if (u1 < 1)
@@ -124,7 +124,7 @@ namespace PixelFx.Effects
                 for (var i = 0; i < n; i++)
                 {
                     double a = r.range(0, TAU), L = r.range(26, 58) * (0.45 + 0.55 * left);
-                    var path = bolt(r, 0, 0, Math.Cos(a) * L, Math.Sin(a) * L, jag: 0.28, depth: 4);
+                    var path = bolt(r, 0, 0, cos(a) * L, sin(a) * L, jag: 0.28, depth: 4);
                     arc(p, path, C, Vc, 0.8 * left);
                     if (r.chance(0.5))
                         foreach (var f in forks(r, path, count: 1, len: 14, jag: 0.35)) arc(p, f, C, Vc, 0.5 * left);
@@ -134,7 +134,7 @@ namespace PixelFx.Effects
                 for (var i = 0; i < 3; i++)
                 {
                     double a = r.range(0, TAU), b = a + r.range(0.3, 0.6);
-                    arc(p, bolt(r, Math.Cos(a) * rs, Math.Sin(a) * rs, Math.Cos(b) * rs, Math.Sin(b) * rs, jag: 0.4, depth: 3), C, Vc, 0.6 * left);
+                    arc(p, bolt(r, cos(a) * rs, sin(a) * rs, cos(b) * rs, sin(b) * rs, jag: 0.4, depth: 3), C, Vc, 0.6 * left);
                 }
             }
             tilted(p, t, C, Vc, false);
@@ -150,7 +150,7 @@ namespace PixelFx.Effects
         {
             var u = (t - 0.03) / 0.5;
             if (u <= 0 || u >= 1) return;
-            band(p, 0, 4, 12 + 86 * ease.outCubic(u), 0.28, Math.Max(1, 4 * (1 - u)), 1.15 - u, new[] { V[1], V[2], C[4], C[5] }, g => (Math.Sin(g) < 0) == back, u < 0.15);
+            band(p, 0, 4, 12 + 86 * ease.outCubic(u), 0.28, Math.Max(1, 4 * (1 - u)), 1.15 - u, new[] { V[1], V[2], C[4], C[5] }, g => (sin(g) < 0) == back, u < 0.15);
         }
 
         // one arc: a soft glow along it, a cyan halo line, a white core

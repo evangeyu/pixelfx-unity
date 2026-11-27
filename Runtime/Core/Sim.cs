@@ -118,7 +118,7 @@ namespace PixelFx
                 {
                     case P.FIRE:
                         p.vy -= 95 * dt;
-                        p.vx += Math.Sin(t_ * 17 + p.seed) * 30 * dt;
+                        p.vx += sin(t_ * 17 + p.seed) * 30 * dt;
                         p.vx -= p.vx * 5 * dt;
                         p.vy -= p.vy * 3.2 * dt;
                         break;
@@ -184,11 +184,11 @@ namespace PixelFx
                     case P.FLAKE:
                         p.vx -= p.vx * 2.2 * dt;
                         p.vy -= p.vy * 2.2 * dt - 35 * dt;
-                        p.x += Math.Sin(t * 2.5 + p.seed) * 7 * dt;
+                        p.x += sin(t * 2.5 + p.seed) * 7 * dt;
                         break;
                     case P.EMBER:
-                        p.vy += (-30 + Math.Sin(t_ * 3 + p.seed) * 20) * dt;
-                        p.vx += Math.Cos(t_ * 2.3 + p.seed) * 45 * dt;
+                        p.vy += (-30 + sin(t_ * 3 + p.seed) * 20) * dt;
+                        p.vx += cos(t_ * 2.3 + p.seed) * 45 * dt;
                         p.vx -= p.vx * 1.6 * dt;
                         p.vy -= p.vy * 1.6 * dt;
                         break;
@@ -196,7 +196,7 @@ namespace PixelFx
                     {
                         var big = (p.flag & PF.BIG) != 0;
                         p.vy -= (big ? 23 : 16) * dt;
-                        p.vx += Math.Sin(t_ * 1.3 + p.seed) * 8 * dt;
+                        p.vx += sin(t_ * 1.3 + p.seed) * 8 * dt;
                         p.vx -= p.vx * 1.6 * dt;
                         p.vy -= p.vy * 1.2 * dt;
                         break;
@@ -265,12 +265,12 @@ namespace PixelFx
                     case P.VAPOUR:
                     {
                         var r = q.size * (0.6 + (1 - k) * 0.9);
-                        p.disc(x, y, r, q.col, Math.Pow(k, 1.3) * 0.45);
+                        p.disc(x, y, r, q.col, pow(k, 1.3) * 0.45);
                         if (haze is int hz && hz != 0) p.glow(x, y, r * 1.8, hz, 0.16 * k);
                         break;
                     }
                     case P.DUST:
-                        p.disc(x, y, q.size * (0.6 + (1 - k) * 0.9), q.col, Math.Pow(k, 1.3) * 0.7);
+                        p.disc(x, y, q.size * (0.6 + (1 - k) * 0.9), q.col, pow(k, 1.3) * 0.7);
                         break;
                     case P.SMOKE:
                     {
@@ -289,7 +289,7 @@ namespace PixelFx
                     {
                         // a ball of flame that cools down the ramp as it rises: a darker rim, a lit core, a tongue on top
                         var age = 1 - k;
-                        var heat = Math.Min(0.999, Math.Pow(age, 0.62) + (q.seed % 1) * 0.1);
+                        var heat = Math.Min(0.999, pow(age, 0.62) + (q.seed % 1) * 0.1);
                         var F = Sim.FIRE_RAMP;
                         var n = F.Length;
                         var idx = (int)Math.Min(n - 2, Math.Floor(heat * (n - 1)));
@@ -308,7 +308,7 @@ namespace PixelFx
                     }
                     case P.BRAND:
                         p.circle(x, y, 1.6, Sim.HOT[3]);
-                        p.px(x, y, Math.Sin(t * 40 + q.seed) > 0 ? Sim.HOT[0] : Sim.HOT[1]);
+                        p.px(x, y, sin(t * 40 + q.seed) > 0 ? Sim.HOT[0] : Sim.HOT[1]);
                         p.px(x + 1, y, Sim.HOT[1]);
                         p.glow(x, y, 7, Sim.HOT[2], 0.45);
                         break;
@@ -327,7 +327,7 @@ namespace PixelFx
                     case P.EMBER:
                     {
                         var c = k > 0.6 ? sparks[0] : k > 0.3 ? sparks[1] : sparks[2];
-                        if (k < 0.25 && Math.Sin(t * 40 + q.seed) < 0) break;
+                        if (k < 0.25 && sin(t * 40 + q.seed) < 0) break;
                         p.px(x, y, c);
                         if (q.size > 1.5) p.px(x, y + 1, sparks[sparks.Length - 1]);
                         p.glow(x, y, 3 + q.size, c, 0.35 * k);
@@ -336,7 +336,7 @@ namespace PixelFx
                     default:
                     {
                         // STAR: a twinkling cross, arms set by size
-                        var tw = 0.6 + 0.4 * Math.Sin(t * (8 + (q.seed % 5)) + q.seed);
+                        var tw = 0.6 + 0.4 * sin(t * (8 + (q.seed % 5)) + q.seed);
                         if (q.size < 1)
                         {
                             if (tw * k > 0.25) p.px(x, y, tw > 0.8 ? WHITE : q.col);
@@ -399,7 +399,7 @@ namespace PixelFx
             foreach (var b in list)
             {
                 var k = b.life / b.max;
-                p.px(b.x, b.y, k > 0.4 ? (Math.Sin(b.life * 31 + b.x) > 0 ? Sim.HOT[1] : Sim.HOT[2]) : Sim.HOT[3]);
+                p.px(b.x, b.y, k > 0.4 ? (sin(b.life * 31 + b.x) > 0 ? Sim.HOT[1] : Sim.HOT[2]) : Sim.HOT[3]);
                 p.glow(b.x, b.y, 6 + 5 * k * b.power, Sim.HOT[2], 0.3 * k * b.power);
             }
         }
@@ -421,6 +421,8 @@ namespace PixelFx
         public bool flag;
         public double aux;
         public object data;
+        /// <summary>The explosions' molten rocks and staves (rock() in ExplosionsLib): 0..1, cooling to 0.</summary>
+        public double heat;
 
         public Bit copy() => (Bit)MemberwiseClone();
     }
@@ -488,7 +490,7 @@ namespace PixelFx
         {
             foreach (var b in list)
             {
-                double a = Math.Min(1, b.life / 0.4), ca = Math.Cos(b.a), sa = Math.Sin(b.a);
+                double a = Math.Min(1, b.life / 0.4), ca = cos(b.a), sa = sin(b.a);
                 if (b.kind == B.SHARD)
                 {
                     for (var d = -b.s / 2; d <= b.s / 2; d += 0.5) p.dot(b.x + ca * d, b.y + sa * d, d > b.s / 2 - 0.6 ? WHITE : b.c, a);
@@ -611,7 +613,7 @@ namespace PixelFx
             var n = R.Count;
             for (var i = 0; i < 8; i++)
             {
-                double an = (i * Math.PI) / 4, len = i % 4 == 0 ? L : i % 2 == 0 ? L * 0.6 : L * 0.3, ca = Math.Cos(an), sa = Math.Sin(an);
+                double an = (i * Math.PI) / 4, len = i % 4 == 0 ? L : i % 2 == 0 ? L * 0.6 : L * 0.3, ca = cos(an), sa = sin(an);
                 for (double d = 0; d <= len; d += 0.5)
                 {
                     var u = d / len;
@@ -635,7 +637,7 @@ namespace PixelFx
             var n = R.Count;
             for (double j = 0, m = Math.Ceiling(r * TAU * 1.2); j < m; j++)
             {
-                double ang = (j / m) * TAU, ca = Math.Cos(ang), sa = Math.Sin(ang);
+                double ang = (j / m) * TAU, ca = cos(ang), sa = sin(ang);
                 if (!keep(ang)) continue;
                 for (var o = th; o >= 0; o -= 0.5)
                 {

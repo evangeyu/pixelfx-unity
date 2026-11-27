@@ -86,13 +86,13 @@ namespace PixelFx
 
         private static double[] rotY(double t)
         {
-            double c = Math.Cos(t), s = Math.Sin(t);
+            double c = cos(t), s = sin(t);
             return new[] { c, 0, s, 0, 1, 0, -s, 0, c };
         }
 
         private static double[] rotZ(double t)
         {
-            double c = Math.Cos(t), s = Math.Sin(t);
+            double c = cos(t), s = sin(t);
             return new[] { c, -s, 0, s, c, 0, 0, 0, 1 };
         }
 
@@ -172,7 +172,7 @@ namespace PixelFx
             var lean = q.num("lean");
             Weapon W = q.flag("weapon") ? weaponOf(q.str("weapon")) : null, OW = q.flag("offWeapon") ? weaponOf(q.str("offWeapon")) : null;
             double sa = q.num("sa", 0), wl = q.num("wl", 1), axisZ = Math.Sqrt(Math.Max(0, 1 - wl * wl)) * q.num("wz", 1);
-            double[] axis = { Math.Cos(sa) * wl, -Math.Sin(sa) * wl, axisZ }, side = { -Math.Sin(sa), -Math.Cos(sa), 0 };
+            double[] axis = { cos(sa) * wl, -sin(sa) * wl, axisZ }, side = { -sin(sa), -cos(sa), 0 };
             var two = q.flag("two") && W != null;
             var nearZ = q.num("fz", two ? 3 : 4.5);
             // how the chest is turned follows the hands: a hand driving forward brings its shoulder round; one drawn back opens him up
@@ -197,8 +197,8 @@ namespace PixelFx
                     if (h[1] > top) pelvis = new[] { pelvis[0], pelvis[1] - (h[1] - top), pelvis[2] };
                 }
             }
-            var waist = add(pelvis, V(Math.Sin(tilt * 0.45) * Mspine1, Math.Cos(tilt * 0.45) * Mspine1, 0));
-            var chest = add(waist, V(Math.Sin(tilt) * Mspine2, Math.Cos(tilt) * Mspine2, 0));
+            var waist = add(pelvis, V(sin(tilt * 0.45) * Mspine1, cos(tilt * 0.45) * Mspine1, 0));
+            var chest = add(waist, V(sin(tilt) * Mspine2, cos(tilt) * Mspine2, 0));
             var neck = add(chest, mv(Rc, V(0, MneckUp, 0)));
             // the head keeps looking where he's going: it takes only part of the lean and part of the turn
             double headTurn = Mturn * 0.9 + (turn - Mturn) * 0.35, nod = tilt * 0.35 + q.num("hy", 0) * 7 * DEG, roll = q.num("hx", 0) * 7 * DEG;
@@ -232,7 +232,7 @@ namespace PixelFx
                     var a = (i / 16.0) * Math.PI * 2;
                     var x = unit(cross(u, V(0.3, 1, 0.2)));
                     var y = cross(u, x);
-                    var v = add(mul(x, Math.Cos(a)), mul(y, Math.Sin(a)));
+                    var v = add(mul(x, cos(a)), mul(y, sin(a)));
                     var A = ik(shoulder, T, Mupper, Mfore, v);
                     var f = unit(sub(A.end, A.joint));
                     var cost = Math.Abs(dot(f, hold)) * 0.7 + (1 - dot(unit(base_), v)) * 0.55;
@@ -245,7 +245,7 @@ namespace PixelFx
                 return best;
             }
             var holdN = W != null ? (W.across ? side : axis) : null;
-            var holdF = two ? (W.across ? side : axis) : OW != null ? V(Math.Cos(q.num("sb", Math.PI)), -Math.Sin(q.num("sb", Math.PI)), 0) : null;
+            var holdF = two ? (W.across ? side : axis) : OW != null ? V(cos(q.num("sb", Math.PI)), -sin(q.num("sb", Math.PI)), 0) : null;
             IK armN = ik(sN, nearT, Mupper, Mfore, pole(1, nearT, sN, holdN)), armF = ik(sF, farT, Mupper, Mfore, pole(-1, farT, sF, holdF));
             // the legs: knees forward, a little out
             double[] kneePole(double s) => mv(Rp, V(1, 0, s * 0.35));
@@ -254,7 +254,7 @@ namespace PixelFx
             double[] footDir(double s)
             {
                 var t = hipTurn * 0.6 + s * 8 * DEG;
-                return V(Math.Cos(t), 0, Math.Sin(t));
+                return V(cos(t), 0, sin(t));
             }
             var B = new Dictionary<string, RFrame>
             {
@@ -317,7 +317,7 @@ namespace PixelFx
             for (double k = 0; k <= n; k++)
             {
                 var u = k / n;
-                sphere(add(a, mul(sub(b, a), u)), ra + (rb - ra) * u + bulge * Math.Sin(u * Math.PI), part, mat);
+                sphere(add(a, mul(sub(b, a), u)), ra + (rb - ra) * u + bulge * sin(u * Math.PI), part, mat);
             }
         }
 
@@ -805,7 +805,7 @@ namespace PixelFx
             if (S.OW != null)
             {
                 var sb = q.num("sb", Math.PI);
-                double[] ax = V(Math.Cos(sb), -Math.Sin(sb), 0), sd = V(-Math.Sin(sb), -Math.Cos(sb), 0);
+                double[] ax = V(cos(sb), -sin(sb), 0), sd = V(-sin(sb), -cos(sb), 0);
                 if (truthy(whole))
                 {
                     var R = rotY(-whole);

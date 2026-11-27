@@ -1,8 +1,7 @@
 // Shared by the melee effects: swings on a tilted circle (the smear, its dotted trace), floor cracks, rocks.
 // The crescent and trace recipe is adapted from Sprite Fusion's open-source slash
 // (https://www.spritefusion.com/pixel-art-vfx/slash), MIT License, Copyright (c) 2026 Hugo Duprez.
-// Ported so far: swing, onSwing, plane, smear, trace, glowAlong, stone, rock, cracks, star, sliver, along.
-// Not yet: through, travel, slash, slashEnd, shavings.
+// All of it is ported.
 // port-of: src/fx/melee/_lib.js@29f91783deeaf07635202ce2005fc3bee644cefb
 using System;
 using System.Collections.Generic;
@@ -19,6 +18,13 @@ namespace PixelFx.Effects
     {
         public double cx, cy, R = 30, sy = 1, rot, a0, dir = 1, k, span;
 
+        // a slash (slash()): when it starts, how long the head sweeps, holds and the tail follows, the band's width, its
+        // colors dark to bright, how hot its inner edge runs (null: 0), lens: a thick lens-shaped band instead of a crescent
+        public double t0, sweep, hold, trail, W;
+        public double? hot;
+        public bool lens;
+        public int[] ramp;
+
         /// <summary>{ ...this } (then set what changes).</summary>
         public Swing copy() => (Swing)MemberwiseClone();
     }
@@ -31,14 +37,35 @@ namespace PixelFx.Effects
         /// <summary>The screen point at plane radius r, u radians along the swing.</summary>
         public static (double x, double y) onSwing(Swing s, double r, double u)
         {
-            double a = s.a0 + s.dir * u, lx = Math.Cos(a) * r, ly = Math.Sin(a) * r * s.sy - s.k * (s.R - r), c = Math.Cos(s.rot), n = Math.Sin(s.rot);
+            double a = s.a0 + s.dir * u, lx = cos(a) * r, ly = sin(a) * r * s.sy - s.k * (s.R - r), c = cos(s.rot), n = sin(s.rot);
             return (s.cx + lx * c - ly * n, s.cy + lx * n + ly * c);
+        }
+
+        /// <summary>
+        /// A swing in the picture plane passing through (x, y) heading at angle th: radius R, turning dir, `span` long, with
+        /// `at` of it done when it gets there. extra sets anything else on it (JS: { ..., ...extra }).
+        /// </summary>
+        public static Swing through(double x, double y, double th, double dir, double R, double span, double at = 0.55, Action<Swing> extra = null)
+        {
+            var a = th - (dir * Math.PI) / 2;
+            var s = new Swing { cx = x - cos(a) * R, cy = y - sin(a) * R, R = R, sy = 1, rot = 0, a0 = a - dir * span * at, dir = dir, span = span };
+            extra?.Invoke(s);
+            return s;
+        }
+
+        /// <summary>Where the edge is u along the swing, which way it's moving (unit dx, dy) and its in-plane angle.</summary>
+        public static (double x, double y, double dx, double dy, double a) travel(Swing s, double u)
+        {
+            var (x0, y0) = onSwing(s, s.R, u);
+            var (x1, y1) = onSwing(s, s.R, u + 0.01);
+            var l = orOne(hypot(x1 - x0, y1 - y0));
+            return (x0, y0, (x1 - x0) / l, (y1 - y0) / l, s.a0 + s.dir * u);
         }
 
         /// <summary>The plane radius and angle under a screen point (inverts onSwing, cone included).</summary>
         public static (double r, double a) plane(Swing s, double x, double y)
         {
-            double c = Math.Cos(s.rot), n = Math.Sin(s.rot), dx = x - s.cx, dy = y - s.cy, lx = dx * c + dy * n, ly = -dx * n + dy * c;
+            double c = cos(s.rot), n = sin(s.rot), dx = x - s.cx, dy = y - s.cy, lx = dx * c + dy * n, ly = -dx * n + dy * c;
             if (!truthy(s.k)) return (hypot(lx, ly / s.sy), Math.Atan2(ly / s.sy, lx));
             double m = ly + s.k * s.R, A = s.sy * s.sy - s.k * s.k, B = 2 * m * s.k, Cc = lx * lx * s.sy * s.sy + m * m;
             var r = (-B + Math.Sqrt(B * B + 4 * A * Cc)) / (2 * A);
@@ -52,7 +79,7 @@ namespace PixelFx.Effects
         public static void smear(Painter p, Swing s, double u0, double u1, double wMax, SmearFn fn, int half = 0, double pad = 1)
         {
             if (u1 - u0 < 0.005) return;
-            double c = Math.Cos(s.rot), n = Math.Sin(s.rot), A = s.R + pad + 1, Bn = A * s.sy + s.k * (wMax + 2);
+            double c = cos(s.rot), n = sin(s.rot), A = s.R + pad + 1, Bn = A * s.sy + s.k * (wMax + 2);
             double hx = hypot(A * c, Bn * n) + 1, hy = hypot(A * n, Bn * c) + 1, rIn = s.R - wMax - 1;
             // each half only needs its side of the centre (plus what the tilt and the cone lift can reach across)
             double over = Math.Abs(n) * A + s.k * (wMax + 2) + 2, y0 = half > 0 ? s.cy - over : s.cy - hy, y1 = half < 0 ? s.cy + over : s.cy + hy;
@@ -60,7 +87,7 @@ namespace PixelFx.Effects
             {
                 var (r, a) = plane(s, x, y);
                 if (r > s.R + pad || r < rIn) return 0;
-                if (half != 0 && (Math.Sin(a) < 0 ? -1 : 1) != half) return 0;
+                if (half != 0 && (sin(a) < 0 ? -1 : 1) != half) return 0;
                 var u = (s.dir * (a - s.a0)) % TAU;
                 if (u < 0) u += TAU;
                 while (u < u0) u += TAU;
@@ -76,7 +103,7 @@ namespace PixelFx.Effects
             for (var u = u0; u <= u1; u += du)
             {
                 var g = s.a0 + s.dir * u;
-                if (half != 0 && (Math.Sin(g) < 0 ? -1 : 1) != half) continue;
+                if (half != 0 && (sin(g) < 0 ? -1 : 1) != half) continue;
                 var (x, y) = onSwing(s, r, u);
                 var k = a.At(u);
                 if (k > 0) p.dot(x, y, c.At(u), k);
@@ -89,10 +116,62 @@ namespace PixelFx.Effects
             for (var u = u0; u <= u1; u += step)
             {
                 var g = s.a0 + s.dir * u;
-                if (half != 0 && (Math.Sin(g) < 0 ? -1 : 1) != half) continue;
+                if (half != 0 && (sin(g) < 0 ? -1 : 1) != half) continue;
                 var (x, y) = onSwing(s, r, u);
                 var kk = k.At(u);
                 if (kk > 0.004) p.glow(x, y, rad, c, kk);
+            }
+        }
+
+        /// <summary>
+        /// A slash at time t: its head races along the swing (ease out), holds, then its tail follows and the band thins,
+        /// leaving a dotted trace. A crescent band (thick in the middle, pointed at both ends), its inner edge hot, cooling down
+        /// s.ramp as it ages; s.lens makes it a lens (fat, blunt ends) for heavier blows. half as for smear().
+        /// </summary>
+        public static void slash(Painter p, Swing s, double t, int half = 0)
+        {
+            var u = t - s.t0;
+            if (u < 0) return;
+            var R = s.ramp;
+            var n = R.Length;
+            double life = s.sweep + s.hold + s.trail, hot = s.hot ?? 0;
+            double head = ease.outExpo(clamp(u / s.sweep)), tail = smooth(s.sweep + s.hold, life, u), age = clamp(u / life);
+            double U = s.span * head, T = s.span * tail, W = s.W * (1 - tail * 0.55);
+            if (tail < 1 && U - T > 0.01)
+            {
+                smear(p, s, T, U, W, (uu, r, out_, a) =>
+                {
+                    double v = (uu - T) / (U - T), w = W * pow(sin(Math.PI * pow(v, s.lens ? 1 : 2.2)), s.lens ? 0.75 : 0.6);
+                    if (w < 0.35) return 0;
+                    var q = (s.R - r) / w;
+                    if (q < 0 || q > 1) return 0;
+                    var ci = (q < 0.22 && age < 0.5) || q < hot * 0.7 ? 0 : round(q * (n - 1) * 0.75 + age * 2.4 - v * 0.8 + 0.4 - hot * 3);
+                    out_.c = R[n - 1 - (int)clamp(ci, 0, n - 1)];
+                    out_.a = Math.Min(1, v / (s.lens ? 0.1 : 0.4));
+                    return 0;
+                }, half);
+                glowAlong(p, s, s.R - W * 0.4, T, U, 5 + W, R[n - 3], alphaFn(uu => (0.22 + hot * 0.3) * (1 - age) * ((uu - T) / (U - T))), half, 0.3);
+            }
+            var th = 0.7 * (1 - clamp((u - s.sweep - s.hold) / (s.trail + 0.2)));
+            if (tail > 0.02 && th > 0) trace(p, s, s.R - 0.5, 0, T, R[2], alphaFn(uu => th * (0.4 + 0.6 * uu / s.span)), half);
+        }
+
+        /// <summary>Where a slash's band ends: the tip of its inner part at the end of the swing.</summary>
+        public static (double x, double y, double dx, double dy, double a) slashEnd(Swing s)
+        {
+            var c = s.copy();
+            c.R = s.R - s.W * 0.3;
+            return travel(c, s.span);
+        }
+
+        /// <summary>Glinting shavings thrown off a swing's edge (motes flung outward, falling), n of them from `from` of it on.</summary>
+        public static void shavings(Particles ps, Rng R, Swing s, int n, IReadOnlyList<int> colors, double from = 0.3)
+        {
+            for (var i = 0; i < n; i++)
+            {
+                var (x, y) = onSwing(s, s.R, s.span * R.range(from, 1));
+                double ox = x - s.cx, oy = y - s.cy, l = orOne(hypot(ox, oy)), sp = R.range(30, 100);
+                ps.spawn(P.MOTE, x, y, (ox / l) * sp, Math.Min(25, (oy / l) * sp) - 10, R.range(0.25, 0.55), R.pick(colors), 0.6);
             }
         }
 
@@ -113,7 +192,7 @@ namespace PixelFx.Effects
         /// <summary>A tumbling rock (a Bits CHUNK): a lit side, a shaded side, an outline, fading at the end of its life.</summary>
         public static void rock(Painter p, Bit b, Stone st)
         {
-            double r = 0.6 + b.s * 0.75, fade = Math.Min(1, b.life / 0.5), lx = Math.Cos(b.a) * r * 0.4, ly = Math.Sin(b.a) * r * 0.4;
+            double r = 0.6 + b.s * 0.75, fade = Math.Min(1, b.life / 0.5), lx = cos(b.a) * r * 0.4, ly = sin(b.a) * r * 0.4;
             p.shade(b.x - r - 1, b.y - r - 1, b.x + r + 1, b.y + r + 1, (x, y, out_) =>
             {
                 double dx = x - b.x, dy = y - b.y, d = hypot(dx * 1.15, dy);
@@ -175,7 +254,7 @@ namespace PixelFx.Effects
             for (var pass = 0; pass < 3; pass++)
                 foreach (var s in spikes)
                 {
-                    double c = Math.Cos(s.a), sn = Math.Sin(s.a), L = s.len * sc;
+                    double c = cos(s.a), sn = sin(s.a), L = s.len * sc;
                     for (double d = 0; d <= L; d += 0.5)
                     {
                         var hw0 = s.w * th * (1 - d / L) * Math.Min(1, 0.5 + d / 3);
@@ -196,7 +275,7 @@ namespace PixelFx.Effects
             for (double j = 0; j <= n; j++)
             {
                 double u = j / n - 0.5, th = a + u * arc, w = 1.4 * (1 - Math.Abs(u) * 2);
-                for (var o = -w * 0.5; o <= w * 0.5 + 0.01; o += 0.5) p.dot(x + Math.Cos(th) * (r + o), y + Math.Sin(th) * (r + o), c, k);
+                for (var o = -w * 0.5; o <= w * 0.5 + 0.01; o += 0.5) p.dot(x + cos(th) * (r + o), y + sin(th) * (r + o), c, k);
             }
         }
 

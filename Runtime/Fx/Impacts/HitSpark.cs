@@ -30,10 +30,10 @@ namespace PixelFx.Effects
         // one ray of the cross: fat at the root, a hair at the tip, white cooling outward; from..to draws a stretch of it
         private static void ray(Painter p, double x, double y, double a, double L, double w, IReadOnlyList<int> C, double from = 0)
         {
-            double c = Math.Cos(a), s = Math.Sin(a);
+            double c = cos(a), s = sin(a);
             for (var d = from * L; d <= L; d += 0.5)
             {
-                double u = d / L, hw = w * Math.Pow(1 - u, 1.6);
+                double u = d / L, hw = w * pow(1 - u, 1.6);
                 var col = u < 0.3 ? WHITE : u < 0.62 ? C[5] : u < 0.88 ? C[4] : C[3];
                 p.px(x + c * d, y + s * d, col);
                 if (hw > 0.45)
@@ -91,19 +91,19 @@ namespace PixelFx.Effects
             };
 
             lights.add(X, Y, 38, C[4], 0.35, 0.18);
-            lights.add(X + Math.Cos(A) * 10, Y + Math.Sin(A) * 10, 22, C[5], 0.45, 0.1);
+            lights.add(X + cos(A) * 10, Y + sin(A) * 10, 22, C[5], 0.45, 0.1);
             lights.add(X, -2, 26, C[3], 0.22, 0.22);
             // a cone of sparks sprayed on along the blow: they fall, bounce off the floor and die
             for (var i = 0; i < 9; i++)
             {
                 double a = A + R.range(-0.6, 0.6) - 0.15, v = R.range(170, 360);
-                ps.spawn(P.SPARK, X + 1, Y, Math.Cos(a) * v, Math.Sin(a) * v - 40, R.range(0.25, 0.45), WHITE, 1, i > 6 ? R.range(0.01, 0.03) : 0);
+                ps.spawn(P.SPARK, X + 1, Y, cos(a) * v, sin(a) * v - 40, R.range(0.25, 0.45), WHITE, 1, i > 6 ? R.range(0.01, 0.03) : 0);
             }
             // hot pixel chips knocked off, tumbling down to tick off the floor
             for (var i = 0; i < 6; i++)
             {
                 double a = A + R.range(-1.1, 0.5) - 0.3, v = R.range(70, 170);
-                ps.spawn(P.GRIT, X + 1, Y, Math.Cos(a) * v, Math.Sin(a) * v - R.range(30, 80), R.range(0.35, 0.45), R.pick(new[] { C[5], C[4], C[4], C[3] }), 1);
+                ps.spawn(P.GRIT, X + 1, Y, cos(a) * v, sin(a) * v - R.range(30, 80), R.range(0.35, 0.45), R.pick(new[] { C[5], C[4], C[4], C[3] }), 1);
             }
             t = 0;
         }
@@ -141,7 +141,7 @@ namespace PixelFx.Effects
             {
                 p.glow(X, Y, 22, C[4], 0.3 * pop);
                 p.glow(X, Y, 7, WHITE, 0.15 * pop);
-                p.glowLine(X, Y, X + Math.Cos(A) * 26, Y + Math.Sin(A) * 26, 4, C[5], 0.25 * pop);
+                p.glowLine(X, Y, X + cos(A) * 26, Y + sin(A) * 26, 4, C[5], 0.25 * pop);
             }
             lights.draw(p);
         }

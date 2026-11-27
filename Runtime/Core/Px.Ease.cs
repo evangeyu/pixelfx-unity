@@ -12,20 +12,20 @@ namespace PixelFx
             public static double linear(double t) => t;
             public static double inQuad(double t) => t * t;
             public static double outQuad(double t) => 1 - (1 - t) * (1 - t);
-            public static double inOutQuad(double t) => t < 0.5 ? 2 * t * t : 1 - Math.Pow(-2 * t + 2, 2) / 2;
+            public static double inOutQuad(double t) => t < 0.5 ? 2 * t * t : 1 - pow(-2 * t + 2, 2) / 2;
             public static double inCubic(double t) => t * t * t;
-            public static double outCubic(double t) => 1 - Math.Pow(1 - t, 3);
-            public static double inOutCubic(double t) => t < 0.5 ? 4 * t * t * t : 1 - Math.Pow(-2 * t + 2, 3) / 2;
+            public static double outCubic(double t) => 1 - pow(1 - t, 3);
+            public static double inOutCubic(double t) => t < 0.5 ? 4 * t * t * t : 1 - pow(-2 * t + 2, 3) / 2;
             public static double inQuart(double t) => t * t * t * t;
-            public static double outQuart(double t) => 1 - Math.Pow(1 - t, 4);
-            public static double inExpo(double t) => t <= 0 ? 0 : Math.Pow(2, 10 * t - 10);
-            public static double outExpo(double t) => t >= 1 ? 1 : 1 - Math.Pow(2, -10 * t);
-            public static double inSine(double t) => 1 - Math.Cos((t * Math.PI) / 2);
-            public static double outSine(double t) => Math.Sin((t * Math.PI) / 2);
-            public static double inOutSine(double t) => -(Math.Cos(Math.PI * t) - 1) / 2;
+            public static double outQuart(double t) => 1 - pow(1 - t, 4);
+            public static double inExpo(double t) => t <= 0 ? 0 : pow(2, 10 * t - 10);
+            public static double outExpo(double t) => t >= 1 ? 1 : 1 - pow(2, -10 * t);
+            public static double inSine(double t) => 1 - cos((t * Math.PI) / 2);
+            public static double outSine(double t) => sin((t * Math.PI) / 2);
+            public static double inOutSine(double t) => -(cos(Math.PI * t) - 1) / 2;
             public static double inBack(double t, double s = 1.70158) => t <= 0 ? 0 : t >= 1 ? 1 : (s + 1) * t * t * t - s * t * t;
-            public static double outBack(double t, double s = 1.70158) => t <= 0 ? 0 : t >= 1 ? 1 : 1 + (s + 1) * Math.Pow(t - 1, 3) + s * Math.Pow(t - 1, 2);
-            public static double outElastic(double t) => t <= 0 ? 0 : t >= 1 ? 1 : Math.Pow(2, -10 * t) * Math.Sin((t * 10 - 0.75) * ((2 * Math.PI) / 3)) + 1;
+            public static double outBack(double t, double s = 1.70158) => t <= 0 ? 0 : t >= 1 ? 1 : 1 + (s + 1) * pow(t - 1, 3) + s * pow(t - 1, 2);
+            public static double outElastic(double t) => t <= 0 ? 0 : t >= 1 ? 1 : pow(2, -10 * t) * sin((t * 10 - 0.75) * ((2 * Math.PI) / 3)) + 1;
 
             public static double outBounce(double t)
             {

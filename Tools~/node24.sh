@@ -4,6 +4,7 @@
 #   Tools~/node24.sh Tools~/ref.mjs impacts/hit-spark
 #   Tools~/node24.sh ../hgame/hgame_proj_cli/tools/pixelfx/bake.mjs --config ...
 # It runs the script until every pow it makes is in the map (.parity/glibc-pow.json), filled by glibc_pow.py.
+# `a ** b` in the pixelfx sources is rewritten to Math.pow(a, b) on the way in (pow-op.mjs), so it is answered the same way.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 export POWMAP="${POWMAP:-$HERE/../.parity/glibc-pow.json}" POWWANT="$HERE/../.parity/glibc-pow.want.json"

@@ -143,7 +143,7 @@ namespace PixelFx.Effects
             smear(p, s, T, U, w0, (u, r, out_, a) =>
             {
                 double age = Math.Max(0, tt - passedAt(u / U1)), v = (u - T) / (U - T);
-                var w = w0 * shrink * Math.Pow(Math.Sin(Math.PI * Math.Pow(v, 2.2)), 0.6);
+                var w = w0 * shrink * pow(sin(Math.PI * pow(v, 2.2)), 0.6);
                 if (w < 0.4) return 0;
                 var q = (s.R - r) / w;
                 if (q < 0 || q > 1) return 0;
@@ -162,7 +162,7 @@ namespace PixelFx.Effects
             if (t < RAISE - 0.04 && R.chance(0.35))
             {
                 double a = R.range(0, TAU), D = R.range(14, 26), T = R.range(0.14, 0.2), v = (D * 3) / (exp(3 * T) - 1);
-                ps.spawn(P.STREAK, GLINT.x + Math.Cos(a) * D, GLINT.y + Math.Sin(a) * D, -Math.Cos(a) * v, -Math.Sin(a) * v, T, R.chance(0.5) ? C[5] : C[4]);
+                ps.spawn(P.STREAK, GLINT.x + cos(a) * D, GLINT.y + sin(a) * D, -cos(a) * v, -sin(a) * v, T, R.chance(0.5) ? C[5] : C[4]);
             }
             // embers shed off the edge as it comes over
             if (t > RAISE && t < HIT && R.chance(0.7))
@@ -180,7 +180,7 @@ namespace PixelFx.Effects
                 for (var i = 0; i < 26; i++)
                 {
                     double a = -Math.PI / 2 + R.range(-1.2, 1.35), sp = R.range(140, 360);
-                    ps.spawn(P.SPARK, X, -1, Math.Cos(a) * sp, Math.Sin(a) * sp - 40, R.range(0.15, 0.5));
+                    ps.spawn(P.SPARK, X, -1, cos(a) * sp, sin(a) * sp - 40, R.range(0.15, 0.5));
                 }
                 // dust rolls out both ways along the floor
                 for (var i = 0; i < 20; i++)
@@ -194,7 +194,7 @@ namespace PixelFx.Effects
                 for (var i = 0; i < 44; i++)
                 {
                     double a = -Math.PI / 2 + R.range(-0.7, 1.0), sp = R.range(60, 230);
-                    ps.spawn(P.GRIT, X + R.range(-3, 3), -1, Math.Cos(a) * sp, Math.Sin(a) * sp, R.range(1.0, 1.5), R.pick(new[] { st.light, st.body, st.body, st.shade }), R.chance(0.35) ? 2 : 1);
+                    ps.spawn(P.GRIT, X + R.range(-3, 3), -1, cos(a) * sp, sin(a) * sp, R.range(1.0, 1.5), R.pick(new[] { st.light, st.body, st.body, st.shade }), R.chance(0.35) ? 2 : 1);
                 }
                 for (var i = 0; i < 6; i++)
                     bits.add(new Bit { kind = B.CHUNK, x = X + R.range(-3, 3), y = -2, vx = R.range(-50, 110), vy = -R.range(120, 260), g = 1, drag = 0.4, bounce = 0.3, life = R.range(1.15, 1.5), a = R.range(0, TAU), va = R.range(-14, 14), s = R.Int(1, 2) });
@@ -231,13 +231,13 @@ namespace PixelFx.Effects
                     {
                         var d = hypot((x + 0.5) / 9, (y + 0.5) / 3.5);
                         if (d > 1) continue;
-                        var T = Math.Pow(clamp(1 - q / 0.8), 1.4) * (1.2 - d) - rand(x, y, 3) * 0.3;
+                        var T = pow(clamp(1 - q / 0.8), 1.4) * (1.2 - d) - rand(x, y, 3) * 0.3;
                         if (T > 0.08) p.dot(X + x, y, C[(int)clamp(round(T * 9), 1, 7)], fade);
                         else p.dot(X + x, y, d < 0.5 ? st.dark : st.shade, (d < 0.9 - rand(x, y, 9) * 0.3 ? 1 : 1 - d) * fade);
                     }
                 // the shock runs out along the floor: the far half behind the fighter
                 var k = q / 0.45;
-                if (k < 1) band(p, X, 0.5, 6 + 46 * ease.outCubic(k), 0.16, Math.Max(1, 3 * (1 - k)), 1.15 - k, new[] { st.body, st.light, C[4], C[6] }, g => Math.Sin(g) < 0);
+                if (k < 1) band(p, X, 0.5, 6 + 46 * ease.outCubic(k), 0.16, Math.Max(1, 3 * (1 - k)), 1.15 - k, new[] { st.body, st.light, C[4], C[6] }, g => sin(g) < 0);
             }
             ps.draw(p, "back");
         }
@@ -248,14 +248,14 @@ namespace PixelFx.Effects
             // the glint over the head: the raised blade catching the light
             if (t < RAISE + 0.03)
             {
-                var g = ease.outBack(clamp(t / 0.1)) * (1 + 0.15 * Math.Sin(t * 60)) * (t > RAISE ? 1 - (t - RAISE) / 0.03 : 1);
+                var g = ease.outBack(clamp(t / 0.1)) * (1 + 0.15 * sin(t * 60)) * (t > RAISE ? 1 - (t - RAISE) / 0.03 : 1);
                 sparkle(p, GLINT.x, GLINT.y, 1 + 7 * g, C[6], C[4], 0.5);
                 p.glow(GLINT.x, GLINT.y, 22, C[4], 0.3 * g);
             }
             if (q >= 0)
             {
                 // cracks race out from the cut and split down into the floor: white hot, cooling down the ramp to dark
-                double heat = Math.Pow(clamp(1 - q / 1.2), 1.2), fade = 1 - smooth(1.15, 1.5, q);
+                double heat = pow(clamp(1 - q / 1.2), 1.2), fade = 1 - smooth(1.15, 1.5, q);
                 foreach (var c in lines)
                 {
                     var reach = 40 * ease.outCubic(clamp((q - c.at * 0.1) / 0.13)) * (c.fork ? 0.3 : 1);
@@ -272,7 +272,7 @@ namespace PixelFx.Effects
                 if (heat > 0) p.glow(X, -2, 34, C[4], 0.32 * heat * fade);
                 // the near half of the shock ring
                 var k = q / 0.45;
-                if (k < 1) band(p, X, 0.5, 6 + 46 * ease.outCubic(k), 0.16, Math.Max(1, 3 * (1 - k)), 1.15 - k, new[] { st.body, st.light, C[4], C[6] }, g => Math.Sin(g) >= 0);
+                if (k < 1) band(p, X, 0.5, 6 + 46 * ease.outCubic(k), 0.16, Math.Max(1, 3 * (1 - k)), 1.15 - k, new[] { st.body, st.light, C[4], C[6] }, g => sin(g) >= 0);
             }
             // the arc and its echo, then a dotted trace of embers where it has been
             arc(p, E, WE, 0.02, false);

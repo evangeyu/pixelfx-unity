@@ -68,9 +68,9 @@ namespace PixelFx.Effects
         private double[] acc;
 
         private double front(double tt) => 7 + (REACH - 7) * ease.outCubic(clamp((tt - 0.015) / WAVE));
-        private static double heat(double tt) => Math.Pow(clamp(1 - tt / 0.8), 1.4);
+        private static double heat(double tt) => pow(clamp(1 - tt / 0.8), 1.4);
         // a front's height and thickness
-        private static (double h, double w) crest(double u) => (6 + 28 * Math.Pow(1 - u, 0.75), 1.5 + 5 * Math.Pow(1 - u, 0.9));
+        private static (double h, double w) crest(double u) => (6 + 28 * pow(1 - u, 0.75), 1.5 + 5 * pow(1 - u, 0.9));
 
         public override void create(Opts o)
         {
@@ -111,19 +111,19 @@ namespace PixelFx.Effects
                 var s = R.sign();
                 var a = low ? (s > 0 ? -R.range(0.04, 0.6) : Math.PI + R.range(0.04, 0.6)) : -Math.PI / 2 + R.range(-1.15, 1.15);
                 var sp = low ? R.range(150, 380) : R.range(200, 500);
-                ps.spawn(P.SPARK, R.range(-4, 4), -1, Math.Cos(a) * sp, Math.Sin(a) * sp, low ? R.range(0.2, 0.5) : R.range(0.25, 0.65), WHITE, 1, low ? 0 : R.range(0, 0.05));
+                ps.spawn(P.SPARK, R.range(-4, 4), -1, cos(a) * sp, sin(a) * sp, low ? R.range(0.2, 0.5) : R.range(0.25, 0.65), WHITE, 1, low ? 0 : R.range(0, 0.05));
             }
             // rocks erupt from the dent: three heavy ones that barely clear it, the rest thrown high
             for (var i = 0; i < 20; i++)
             {
                 double s = i < 3 ? 4 : R.Int(1, 3), a = -Math.PI / 2 + R.range(-0.5, 0.5), sp = s > 3 ? R.range(110, 190) : R.range(170, 380) * (s > 2 ? 0.8 : 1);
-                bits.add(new Bit { kind = B.CHUNK, x = R.range(-7, 7), y = -2, vx = Math.Cos(a) * sp, vy = Math.Sin(a) * sp, g = 1, drag = 0.4, bounce = 0.38, life = R.range(1.9, 2.7), a = R.range(0, TAU), va = R.range(-14, 14), s = s, data = rockShape(R), aux = 0 });
+                bits.add(new Bit { kind = B.CHUNK, x = R.range(-7, 7), y = -2, vx = cos(a) * sp, vy = sin(a) * sp, g = 1, drag = 0.4, bounce = 0.38, life = R.range(1.9, 2.7), a = R.range(0, TAU), va = R.range(-14, 14), s = s, data = rockShape(R), aux = 0 });
             }
             // grit: a fan of floor bits that bounce once and settle
             for (var i = 0; i < 110; i++)
             {
                 double u = R.range(-1, 1), a = -Math.PI / 2 + u * 0.65, sp = R.range(110, 380) * (1 - 0.35 * Math.Abs(u));
-                ps.spawn(P.GRIT, u * 6, -1, Math.Cos(a) * sp, Math.Sin(a) * sp, R.range(1, 2.2), R.pick(new[] { st.light, st.body, st.body, st.shade, st.shade, st.lip }), R.chance(0.35) ? 2 : 1);
+                ps.spawn(P.GRIT, u * 6, -1, cos(a) * sp, sin(a) * sp, R.range(1, 2.2), R.pick(new[] { st.light, st.body, st.body, st.shade, st.shade, st.lip }), R.chance(0.35) ? 2 : 1);
             }
             // the dust cloud: a column that shoots up and spreads at the top, lit on top, and a heavy bank at its foot
             for (var i = 0; i < 28; i++)
@@ -149,8 +149,8 @@ namespace PixelFx.Effects
         {
             var u = clamp((t - 0.015) / (WAVE + 0.1));
             if (t < 0.015 || u >= 0.9) return;
-            band(p, 0, 0.5, front(t) + 1, 0.16, Math.Max(1, 4 * Math.Pow(1 - u, 0.8)), u < 0.55 ? 1.1 : (0.9 - u) / 0.35,
-                u < 0.35 ? new[] { C[3], C[4], C[5], C[6] } : new[] { st.body, st.light, C[4], C[5] }, g => Math.Sin(g) < 0 == back, t < 0.09);
+            band(p, 0, 0.5, front(t) + 1, 0.16, Math.Max(1, 4 * pow(1 - u, 0.8)), u < 0.55 ? 1.1 : (0.9 - u) / 0.35,
+                u < 0.35 ? new[] { C[3], C[4], C[5], C[6] } : new[] { st.body, st.light, C[4], C[5] }, g => sin(g) < 0 == back, t < 0.09);
         }
 
         private void fronts(Painter p)
@@ -212,7 +212,7 @@ namespace PixelFx.Effects
             {
                 var k = 1 - (t - 0.1) / e.life;
                 if (t < 0.1 || k <= 0) continue;
-                var f = 0.6 + 0.4 * Math.Sin(t * 23 + e.ph);
+                var f = 0.6 + 0.4 * sin(t * 23 + e.ph);
                 p.px(e.x, e.y, k * f > 0.55 ? C[5] : k * f > 0.25 ? C[4] : C[3]);
                 p.glow(e.x, e.y, 4, C[4], 0.35 * k * f);
             }

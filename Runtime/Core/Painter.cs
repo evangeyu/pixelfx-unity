@@ -95,7 +95,7 @@ namespace PixelFx
         /// <summary>Put the effect's origin at (x, y) in frame space, mirrored if flip, rotated by angle (radians).</summary>
         public Painter place(double x, double y, bool flip = false, double angle = 0)
         {
-            tx = x; ty = y; fx = flip ? -1 : 1; cs = Math.Cos(angle); sn = Math.Sin(angle);
+            tx = x; ty = y; fx = flip ? -1 : 1; cs = cos(angle); sn = sin(angle);
             return this;
         }
 
@@ -442,8 +442,9 @@ namespace PixelFx
             poly(new[] { new[] { x0, y0 }, new[] { x1, y1 }, new[] { x2, y2 } }, c, a);
 
         // ---- light
-        /// <summary>Radial glow into the light buffer: k at the center, falling to 0 at radius r.</summary>
-        public void glow(double x, double y, double r, int c, double k = 0.5)
+        /// <summary>Radial glow into the light buffer: k at the center, falling to 0 at radius r. Virtual because weather's
+        /// clipped painter replaces it (JS swaps the method on the painter it hands to helpers like sparkle).</summary>
+        public virtual void glow(double x, double y, double r, int c, double k = 0.5)
         {
             if (r < 1 || k <= 0.004) return;
             double cx = toX(x, y), cy = toY(x, y);

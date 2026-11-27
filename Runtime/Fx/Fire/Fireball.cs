@@ -50,7 +50,7 @@ namespace PixelFx.Effects
             {
                 x -= hx;
                 y -= hy;
-                double d = hypot(x, y), th = Math.Atan2(y, x), back = Math.Max(0, -Math.Cos(th)), a = th / TAU;
+                double d = hypot(x, y), th = Math.Atan2(y, x), back = Math.Max(0, -cos(th)), a = th / TAU;
                 var bump = 0.55 * pnoise(a * 9 + ph * 9, 9, S) + 0.35 * pnoise(a * 5 - ph * 10, 5, S + 1);
                 var rim = R0 * (1 + 0.55 * back * back) + bump;
                 if (d > rim) return 0;
@@ -143,8 +143,8 @@ namespace PixelFx.Effects
             for (var i = 0; i < CORONA.Length; i++)
             {
                 double a = CORONA[i][0], len = CORONA[i][1], w = CORONA[i][2];
-                double n = (S * 5 + i + 20) * 17, L = len * (0.7 + 0.4 * (0.5 + 0.5 * N(6, n))), ox = Math.Cos(a) * R0 * 0.85, oy = Math.Sin(a) * R0 * 0.85;
-                double dx = Math.Cos(a) * 0.55 - 1, dy = Math.Sin(a) * 0.55, l = hypot(dx, dy);
+                double n = (S * 5 + i + 20) * 17, L = len * (0.7 + 0.4 * (0.5 + 0.5 * N(6, n))), ox = cos(a) * R0 * 0.85, oy = sin(a) * R0 * 0.85;
+                double dx = cos(a) * 0.55 - 1, dy = sin(a) * 0.55, l = hypot(dx, dy);
                 flameBlade(p, hx + ox, hy + oy, dx / l, dy / l, L, w, -Math.Sign(a) * 1.5, N, n, H, LAYERS);
             }
             head(p, H, t, R0, S, hx, hy);
@@ -152,7 +152,7 @@ namespace PixelFx.Effects
             // motes flicked off the head's skin: short hot streaks that die at once
             looped(t, D, 26, S + 200, (r, i) => new Mote { a = r.range(-2.4, 2.4), v = r.range(30, 70), life = r.range(0.08, 0.18) }, (q, age, i) =>
             {
-                double ca = Math.Cos(q.a), sa = Math.Sin(q.a), d = R0 * 0.9 + q.v * age, x = hx + ca * d - V * 0.4 * age, y = hy + sa * d;
+                double ca = cos(q.a), sa = sin(q.a), d = R0 * 0.9 + q.v * age, x = hx + ca * d - V * 0.4 * age, y = hy + sa * d;
                 double k = 1 - age / q.life, L = 1 + 2 * k;
                 p.line(x - ca * L + V * 0.02, y - sa * L, x, y, k > 0.5 ? H[1] : H[3]);
                 p.glow(x, y, 3, H[2], 0.4 * k);
